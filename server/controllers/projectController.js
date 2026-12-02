@@ -111,6 +111,39 @@ exports.createProject = asyncHandler(async (req, res) => {
     res.status(201).json({ success: true, project });
 });
 
+// @desc    Fetch a live project site and return its real details (Phase 54)
+// @route   POST /api/projects/fetch-from-url
+// @access  Private - Owner
+// The dashboard's add-project modal pastes the deployed site's URL here.
+// The server fetches the page (bounded, SSRF-checked) and returns a preview
+// in the Project schema shape so the form can be prefilled with the site's
+// actual title, description, images and tech stack before the owner saves —
+// saving publishes the project straight onto the public projects page.
+exports.fetchProjectFromUrl = asyncHandler(async (req, res) => {
+    const { fetchSiteHtml, parseSiteHtml } = require('../services/siteFetcher.service');
+    const rawUrl = typeof req.body?.url === 'string' ? req.body.url.trim() : '';
+    if (!rawUrl) {
+        res.status(400);
+        throw new Error('A project site URL is required');
+    }
+    if (rawUrl.length > 2048) {
+        res.status(400);
+        throw new Error('That URL is too long');
+    }
+    const { html, finalUrl } = await fetchSiteHtml(rawUrl);
+    const preview = parseSiteHtml(html, finalUrl);
+    // Nothing at all on the page: an empty preview would just confuse the form.
+    if (!preview.title && !preview.description && !preview.technologies.length) {
+        res.status(400);
+        throw new Error('No readable project details were found on that page');
+    }
+    res.json({
+        success: true,
+        sourceUrl: finalUrl,
+        preview
+    });
+});
+
 // @desc    Update project
 // @route   PUT /api/projects/:id
 // @access  Private

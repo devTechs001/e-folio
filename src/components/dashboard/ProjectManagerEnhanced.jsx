@@ -137,9 +137,73 @@ const stageLinkTypes = {
 };
 
 // Enhanced Modal Component
-const ProjectFormModal = ({ show, onClose, project, setProject, onSave, title, uploading, onImageUpload, imageUrl, setImageUrl }) => {
+// Optional prop `allowUrlFetch` (Phase 54): when true the modal shows a
+// "fetch details from a live site URL" block above the form. Only the
+// "Create New Project" usage passes it; the edit modal is unchanged.
+const ProjectFormModal = ({ show, onClose, project, setProject, onSave, title, uploading, onImageUpload, imageUrl, setImageUrl, allowUrlFetch = false }) => {
+    // Phase 54 — URL fetch state. Hooks live above the early return so the
+    // component never re-orders them when `show` flips.
+    const [fetchUrl, setFetchUrl] = useState('');
+    const [fetchState, setFetchState] = useState(null); // null | { status: 'loading' | 'done' | 'error', message }
+    useEffect(() => {
+        if (!show) {
+            setFetchUrl('');
+            setFetchState(null);
+        }
+    }, [show]);
     if (!show) return null;
-    
+
+    const handleFetchSite = async () => {
+        const url = fetchUrl.trim();
+        if (!url || fetchState?.status === 'loading') return;
+        if (!/^https?:\/\//i.test(url)) {
+            setFetchState({ status: 'error', message: 'Enter a full http(s) URL, e.g. https://your-project.netlify.app' });
+            return;
+        }
+        setFetchState({ status: 'loading', message: 'Fetching the live site…' });
+        try {
+            const response = await ApiService.request('/projects/fetch-from-url', {
+                method: 'POST',
+                body: JSON.stringify({ url })
+            });
+            const preview = response.preview || {};
+            // Prefill only fields the owner has not typed yet — never overwrite
+            // real input. Each field maps straight onto the Project schema.
+            const patch = {};
+            const filled = [];
+            if (!project.title && preview.title) { patch.title = preview.title; filled.push('title'); }
+            if (!project.description && preview.description) { patch.description = preview.description; filled.push('description'); }
+            if (!project.fullDescription && preview.fullDescription) { patch.fullDescription = preview.fullDescription; filled.push('detailed description'); }
+            if ((!project.technologies || project.technologies.length === 0) && Array.isArray(preview.technologies) && preview.technologies.length) {
+                patch.technologies = preview.technologies;
+                filled.push(`tech stack (${preview.technologies.length})`);
+            }
+            if ((!project.images || project.images.length === 0) && Array.isArray(preview.images) && preview.images.length) {
+                patch.images = preview.images;
+                filled.push(`images (${preview.images.length})`);
+            }
+            const nextLinks = { ...project.links };
+            if (!nextLinks.live && preview.links?.live) { nextLinks.live = preview.links.live; filled.push('live link'); }
+            if (!nextLinks.netlify && preview.links?.netlify) { nextLinks.netlify = preview.links.netlify; filled.push('netlify link'); }
+            if (Object.keys(nextLinks).length !== Object.keys(project.links || {}).length || filled.some(f => f.includes('link'))) {
+                patch.links = nextLinks;
+            }
+            setProject(prev => ({ ...prev, ...patch }));
+            setFetchState({
+                status: 'done',
+                message: filled.length
+                    ? `Fetched from ${response.sourceUrl || url} — filled ${filled.join(', ')}. Review and save to publish.`
+                    : `Fetched from ${response.sourceUrl || url} — the form already had everything that page carries.`
+            });
+        } catch (err) {
+            console.error('Error fetching project details:', err);
+            setFetchState({
+                status: 'error',
+                message: err?.response?.data?.message || err.message || 'Could not fetch that site'
+            });
+        }
+    };
+
     const handleSubmit = (e) => {
         e.preventDefault();
         onSave();
@@ -260,6 +324,58 @@ const ProjectFormModal = ({ show, onClose, project, setProject, onSave, title, u
                 </div>
                 
                 <form onSubmit={handleSubmit} className="space-y-6">
+                    {/* Phase 54 — fetch the project's real details from its
+                        live site before typing anything. Only on the create
+                        modal (allowUrlFetch); saving the prefilled form
+                        publishes the project onto the public projects page. */}
+                    {allowUrlFetch && (
+                        <div className="rounded-lg border border-dashed border-[var(--border-color)] bg-[var(--surface-color)]/40 p-4 space-y-2">
+                            <label className="flex items-center gap-2 text-sm font-semibold text-[var(--text-color)]">
+                                <Globe className="w-4 h-4 text-indigo-500" />
+                                Fetch details from the live site URL
+                            </label>
+                            <div className="flex flex-col sm:flex-row gap-2">
+                                <input
+                                    type="url"
+                                    value={fetchUrl}
+                                    onChange={(e) => setFetchUrl(e.target.value)}
+                                    onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); handleFetchSite(); } }}
+                                    placeholder="https://your-project.netlify.app"
+                                    className="flex-1 px-4 py-2.5 bg-[var(--surface-color)]/80 border border-[var(--border-color)] rounded-lg text-[var(--text-color)] focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                                    aria-label="Project site URL"
+                                />
+                                <button
+                                    type="button"
+                                    onClick={handleFetchSite}
+                                    disabled={fetchState?.status === 'loading' || !fetchUrl.trim()}
+                                    className="inline-flex items-center justify-center gap-2 px-4 py-2.5 bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 disabled:cursor-not-allowed text-white text-sm font-medium rounded-lg transition-colors"
+                                >
+                                    {fetchState?.status === 'loading'
+                                        ? <><Loader className="w-4 h-4 animate-spin" /> Fetching…</>
+                                        : <><Globe className="w-4 h-4" /> Fetch</>}
+                                </button>
+                            </div>
+                            {fetchState && (
+                                <p
+                                    role="status"
+                                    className={`text-xs leading-relaxed ${
+                                        fetchState.status === 'done'
+                                            ? 'text-green-600 dark:text-green-400'
+                                            : fetchState.status === 'error'
+                                                ? 'text-red-600 dark:text-red-400'
+                                                : 'text-[var(--text-secondary)]'
+                                    }`}
+                                >
+                                    {fetchState.message}
+                                </p>
+                            )}
+                            <p className="text-xs text-[var(--text-secondary)]">
+                                Pulls the site's real title, description, images and tech stack into the form
+                                (only empty fields). Nothing is published until you save.
+                            </p>
+                        </div>
+                    )}
+
                     {/* Basic Information */}
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                         <div>
@@ -1072,6 +1188,7 @@ const ProjectManagerEnhanced = () => {
                 github: '',
                 live: '',
                 demo: '',
+                netlify: '',
                 documentation: '',
                 staging: '',
                 analytics: '',
@@ -1747,6 +1864,7 @@ const ProjectManagerEnhanced = () => {
                     onImageUpload={handleImageUpload}
                     imageUrl={imageUrl}
                     setImageUrl={setImageUrl}
+                    allowUrlFetch
                 />
 
                 <ProjectFormModal

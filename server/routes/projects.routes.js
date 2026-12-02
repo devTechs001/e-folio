@@ -18,7 +18,8 @@ const {
     shareProject,
     getProjectStats,
     toggleFavoriteProject,
-    getFavoriteProjects
+    getFavoriteProjects,
+    fetchProjectFromUrl
 } = require('../controllers/projectController');
 const { auth: protect, isOwner } = require('../middleware/auth.middleware');
 const { upload } = require('../middleware/uploadMiddleware');
@@ -71,6 +72,12 @@ router.get('/:id/stats', rateLimiter(30), getProjectStats);
 
 // All routes below require authentication
 router.use(protect);
+
+// Phase 54: fetch a live site's details for the add-project modal. Owner
+// only (mirrors POST /), and rate limited because it triggers an outbound
+// HTTP request from the server. Declared before the /:id routes so the
+// segment is never mistaken for an id.
+router.post('/fetch-from-url', isOwner, rateLimiter(10), fetchProjectFromUrl);
 
 // Main routes
 router.route('/')

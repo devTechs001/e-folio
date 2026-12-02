@@ -4180,6 +4180,24 @@ been observed rendering or printed.
     before (tapping the card opens ProjectModal, which already shows the full
     info). If the owner wants the overlay itself openable on a phone, that is a
     deliberate behaviour change, not a content one.
+80. Phase 54 follow-up: exercise `POST /api/projects/fetch-from-url` against a
+    real deployed site in a browser (paste a Netlify URL into the dashboard's
+    add-project modal). The parser and the fetch pipeline are tested against a
+    fixture and a local server, but a real cross-origin site — slow responses,
+    bot challenges, image CDNs — has not been hit. If a live site is refused,
+    the 8s timeout / 2MB cap in `siteFetcher.service.js` are the two knobs.
+81. Phase 54 follow-up: the tech-stack detector is a signature scan (generator
+    meta + known asset/class fingerprints). Frameworks that leave no server-
+    rendered fingerprint (a plain Create-React-App bundle, a pure CSS page)
+    return nothing — the owner then types the stack by hand. That is
+    deliberate: the system reports what the page carries and never guesses.
+82. Phase 54 follow-up: DNS-rebind window. `assertSafeUrl` resolves the
+    hostname and checks every result, then fetches; a hostile domain could in
+    principle re-resolve between the check and the request. For this
+    owner-only, rate-limited, portfolio-scoped endpoint that residual risk is
+    accepted; a pinned-connection fetch (resolve once, dial the resolved IP
+    with a matching Host) would close it if this endpoint is ever exposed
+    beyond the owner.
 
 ## 3ax. Phases 51–52 — verified CV downloads, and type that fits the root
 
@@ -4325,6 +4343,101 @@ the new CSS.
 feel, the 9-item wrap, and the pinned action row on the narrowest cards are
 unobserved. On touch devices the overlay remains hover-gated as before; tapping
 a card opens ProjectModal, which already shows the full info (backlog 79).
+
+---
+
+## 3az. Phase 54 — the add-project modal fetches a live site's real details
+
+Owner direction: *"the add project modal from the dashboard should have a url
+system to fetch the project site details, images and any other info as it is in
+the schemas to auto publish on the projects pages, merge push"*.
+
+### How it fits the existing publish path
+
+The dashboard's **Create New Project** modal (`ProjectFormModal`, used only by
+the create flow) already saved straight to the public page: `handleAddProject`
+→ `ApiService.createProject` → `POST /api/projects` (owner-only) → the socket
+`project_changed` event, `publishProjectsChanged()`, and a
+`POST /public/projects/refresh` cache refresh. The model defaults
+`visibility: 'public'`, so a created project **is** the published project.
+What was missing was the *URL system* — pasting the deployed site and having
+its real details land in the form. That is what this phase adds; the publish
+chain itself is untouched (a test pins that it still runs).
+
+### What was built
+
+**Server — `server/services/siteFetcher.service.js`** (new). The owner pastes
+the site's URL; the server fetches it (a browser cannot, cross-origin) and
+returns a `preview` in the Project schema shape:
+
+- `title` — `og:title` → `twitter:title` → `<h1>` → `<title>`, cleaned of the
+  "— tagline | domain" suffix; under 3 characters is treated as noise, not a
+  name.
+- `description` — `og:description` → meta `description` (capped at the schema's
+  2000).
+- `fullDescription` — the first substantial paragraph (40+ chars) in
+  `<main>`/`<article>`, so the public card can carry the longer copy.
+- `images` — `og:image`/`twitter:image` first (the canonical poster), then the
+  page's own `<img>`s; relative URLs resolved to absolute, `data:` and
+  pixel/spacer images dropped, capped at 3. These map onto `images[]`, and the
+  public controller's `thumbnail || images[0].url` rule makes the first one the
+  card poster.
+- `technologies` — `<meta name="generator">` plus a signature scan of
+  server-rendered fingerprints (Next.js, React, Nuxt, Vue, Svelte, Angular,
+  Astro, Vite, Three.js, Gatsby, WordPress, Shopify, Framer, Webflow,
+  Tailwind, Socket.io) and the host (Netlify/Vercel/GitHub Pages). Cap 8.
+- `links` — `live` = final URL after redirects; `netlify` set only for
+  `*.netlify.app` hosts.
+
+**Safety** (the URL is user input). `assertSafeUrl` allows http/https only,
+rejects `localhost`, and resolves the hostname requiring **every** DNS result to
+be a public address — loopback, RFC1918, link-local (incl. the
+`169.254.169.254` cloud-metadata address), multicast, NAT64 and reserved ranges
+are all blocked, and the **final** URL after redirects is re-validated so a
+public host can't bounce the server at an internal one. The fetch is bounded:
+8s timeout, 2MB body cap (refused, not truncated), a descriptive user-agent.
+
+**Route** — `POST /api/projects/fetch-from-url`, owner-only (mirrors
+`POST /`), rate-limited (10/window), declared before the `/:id` routes.
+**Controller** — validates the body, returns `{ sourceUrl, preview }`, and
+refuses (400) when the page carries no readable title/description/tech rather
+than handing the form an empty preview.
+
+**Dashboard — `ProjectFormModal`** gains an **optional `allowUrlFetch` prop**
+(documented; off by default, passed only by the create modal, not the edit
+modal). A "Fetch details from the live site URL" block sits above the form:
+input + Fetch button + status line. On success it **prefills only empty
+fields** (title, description, fullDescription, technologies, images, live /
+netlify links) — never overwrites what the owner typed — and reports exactly
+which fields it filled. Fetching **never publishes**: only the existing Save
+creates the project. `resetForm`/initial state now carry the schema's
+`netlify` link key so a fetched Netlify URL survives a reset.
+
+### Verification
+
+`tests/project-url-import.test.mjs` (19 checks, wired in as
+`test:project-url-import`) — real, not just static: the parser runs against a
+fixture (title cleaning, og-over-meta precedence, relative→absolute image
+resolution, tech detection, link mapping, and a bare-page "invents nothing"
+case); `assertSafeUrl`/`isPrivateAddress` reject loopback, private,
+link-local, metadata, IPv6 and non-http targets; and the **fetch/reader/parse
+pipeline runs against a local HTTP server**, including the 2MB cap refusal and
+the production caller's loopback block (via a test-only
+`skipSafetyCheck` that the production call path never sets). Static checks pin
+the route's owner/rate-limit/ordering, the controller's validation, the
+bounds, the create-only opt-in, the empty-fields-only prefill, and that
+fetching never calls `createProject`/`onSave`.
+
+`npm test` → **exit 0** (prior 656 + 19 new). `npm run check` → **exit 0**,
+security audit **HIGH 0 / MEDIUM 0 / LOW 0**, build 18.87s. `/` and `/projects`
+return **200**; Vite compiles the edited dashboard component without error.
+
+**Not verified:** no browser and no real external site — the flow has not been
+run against a live cross-origin deployment (bot challenges, slow CDNs, image
+CDNs), the prefill has not been clicked, and a saved project has not been seen
+on the public page here. The DNS-rebind window between resolve and fetch is
+accepted for this owner-only, rate-limited endpoint (backlog 82). The owner
+explicitly requested **merge + push** for this phase.
 
 ---
 
