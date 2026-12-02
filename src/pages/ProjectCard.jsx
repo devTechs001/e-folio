@@ -214,17 +214,25 @@ const ProjectCard = ({
                 <div className="quick-view-overlay">
                     <div className="quick-view-content">
                         <h4 className="quick-view-title">{project.title}</h4>
-                        <p className="quick-view-description">{project.description}</p>
-                        
-                        {project.technologies && (
-                            <div className="quick-view-tech">
-                                {project.technologies.slice(0, 4).map((tech, i) => (
-                                    <span key={i} className="tech-tag">{tech}</span>
-                                ))}
-                                {project.technologies.length > 4 && (
-                                    <span className="tech-tag">+{project.technologies.length - 4}</span>
-                                )}
-                            </div>
+
+                        {(project.fullDescription || project.description) && (
+                            <>
+                                <span className="quick-view-label">About</span>
+                                <p className="quick-view-description">
+                                    {project.fullDescription || project.description}
+                                </p>
+                            </>
+                        )}
+
+                        {Array.isArray(project.technologies) && project.technologies.length > 0 && (
+                            <>
+                                <span className="quick-view-label">Tech Stack</span>
+                                <div className="quick-view-tech">
+                                    {project.technologies.map((tech, i) => (
+                                        <span key={i} className="tech-tag">{tech}</span>
+                                    ))}
+                                </div>
+                            </>
                         )}
 
                         <div className="quick-view-stats">

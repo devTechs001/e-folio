@@ -4171,6 +4171,15 @@ been observed rendering or printed.
     real viewport. The arithmetic is checked in px, but no rendered page has
     been seen; the likely trouble spots are the hero headline's line count and
     the portrait against the text column at exactly 1024px.
+78. Phase 53 follow-up: hover the grid card overlay in a real browser at
+    ~375/768/1440px and confirm the full description reads cleanly, a 9-item
+    stack wraps well, and the content scrolls inside the card with the action
+    row pinned at the bottom. The scroll container is new; its feel cannot be
+    asserted from source.
+79. Phase 53 follow-up: on touch devices the overlay is still hover-gated, as
+    before (tapping the card opens ProjectModal, which already shows the full
+    info). If the owner wants the overlay itself openable on a phone, that is a
+    deliberate behaviour change, not a content one.
 
 ## 3ax. Phases 51–52 — verified CV downloads, and type that fits the root
 
@@ -4255,6 +4264,67 @@ owner toggle has never been clicked, the `settingsChanged` refresh has never
 fired in a page, and none of the new sizes have been seen rendered. They are
 asserted from source and from computed values only. No push, PR or merge was
 requested or made for these phases.
+
+---
+
+## 3ay. Phase 53 — the projects-grid card overlay carries the real info
+
+Owner direction: *"on the projects grid (the cards overlays should have the
+projects real info (tech stack, descriptions, well defined)"*.
+
+**Scope note:** this phase deliberately edits the card interface that was
+previously held frozen, on the owner's explicit instruction. The change is
+confined to the grid card's hover overlay ("quick view") — the `quick-view`
+block of `src/pages/ProjectCard.jsx` and its CSS section in
+`src/styles/ProjectCard.css`. The always-visible card body, the list view, the
+`.projects-grid` layout modes, and the separate `src/components/ProjectCard.jsx`
+are untouched.
+
+### What was found
+
+The grid data is already complete: all 16 snapshot projects carry a 75–120
+character `description`, a 235–351 character `fullDescription`, and a 4–9
+technology stack. The overlay was not starved — it was **clipped**:
+
+- the description rendered at **3 lines max** (`-webkit-line-clamp: 3`);
+- the tech stack rendered the **first 4 badges plus a "+N"**, inside a
+  **50px-tall box with a hidden scrollbar** — for the 8–9 stack projects the
+  tail of the stack was effectively invisible.
+
+### The change
+
+1. **Real description** — the overlay now shows `fullDescription ||
+   description`: the project's complete copy, unclamped.
+2. **Real tech stack** — every technology renders, wrapping naturally; no
+   `slice`, no `+N` badge, no hidden scroll region.
+3. **Well defined** — two small uppercase brand-coloured section labels,
+   **About** and **Tech Stack**, so the overlay reads title → About → Tech
+   Stack → stats → actions instead of one unlabelled stack of blocks.
+4. **Overflow behaviour** — the image area is a fixed 16/10 aspect, so a 9-item
+   project's full content does not always fit. The overlay content now scrolls
+   as a whole (thin brand scrollbar, `overscroll-behavior: contain`) with the
+   action row pinned at the bottom; short projects still sit bottom-aligned as
+   before.
+5. **Mobile** (≤480px) — overlay padding 2rem → 1.25rem and description
+   0.95rem → 0.88rem so more real info fits before the scroll kicks in.
+
+### Verification
+
+`tests/project-card-overlay.test.mjs` (9 checks, wired into `npm test` as
+`test:project-card-overlay`): the overlay uses `fullDescription || description`
+without a clamp, renders the full stack with no slice/+N, carries both section
+labels, the CSS no longer clamps or hidden-scrolls, the content is a proper
+scroll container, and the card body and list view are verifiably unchanged.
+
+`npm test` → **exit 0** (647 prior + 9 new). `npm run check` → **exit 0**,
+security audit **HIGH 0 / MEDIUM 0 / LOW 0**, build 18.99s. `/`, `/projects`
+and `/about` all **200**; Vite compiles the edited card without error and serves
+the new CSS.
+
+**Not verified:** no browser — the overlay has never been hovered, so its scroll
+feel, the 9-item wrap, and the pinned action row on the narrowest cards are
+unobserved. On touch devices the overlay remains hover-gated as before; tapping
+a card opens ProjectModal, which already shows the full info (backlog 79).
 
 ---
 
