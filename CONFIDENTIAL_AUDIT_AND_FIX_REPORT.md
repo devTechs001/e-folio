@@ -4238,6 +4238,17 @@ been observed rendering or printed.
     network-restricted environments it logs `Key rotation error: fetch
     failed` on every boot. Optional: add `keyRotator.stop()` called from the
     shutdown path, or unref the timers.
+89. Phase 57: two parallel theming systems coexist: `ThemeContext` presets
+    set `--bg-color`/`--surface-color` CSS variables, while pages use
+    Tailwind tokens (`bg-bgColor`/`bg-sbgColor`) bound to the static
+    `:root` values in `index.css`. A preset change (e.g. a lighter preset)
+    would therefore not re-skin token-built components. A future pass could
+    point the Tailwind tokens at the preset variables, or apply the `dark`
+    class from `ThemeProvider` so the `dark:` variants become live.
+90. Phase 57: the About stage's decorations (rings, glow, particles) size
+    relative to the stage, and the Phase 52 container padding
+    (`clamp(0.5rem, 1.5vw, 1.25rem)`) was kept after the size restore. If
+    the owner finds the portrait crowded on tablet, trim that padding.
 
 ## 3ax. Phases 51–52 — verified CV downloads, and type that fits the root
 
@@ -4746,3 +4757,57 @@ SIGTERM semantics on Render itself — those require the live service. The
 smoke test covers the no-DB path, which is precisely the one that was
 broken. No push/PR/merge was requested or made for this phase; PR #4
 remains open and untouched.
+
+## 3bc. Phase 57 — About portrait back to its previous size; Reviews page onto the theme
+
+Owner direction: *the about image is too large — just restore it to the
+previous size; the reviews page has theme issues (white not corresponding
+to the theme policy) — fix; merge, push.*
+
+### About portrait (size restore only)
+
+Phase 52 had replaced the portrait's fixed 288/320/384px steps with one
+fluid stage (`clamp(26rem, 44vw, 46rem)` → ~450–460px in the wide column).
+The owner says that is too large, so `src/styles/About.css` is back to the
+**original footprint: 288px base, 320px at ≥768px, 384px at ≥1024px**
+(`28.8/32/38.4rem` — 1rem = 10px on this project's 62.5% root). The exact
+previous values were recovered from the Phase 52 test, which pinned the old
+markup's `w-72 h-72 md:w-80 md:h-80 lg:w-96 lg:h-96`. Everything else from
+Phase 52 — the rim light, particles, corrected photo grade, reduced hover
+zoom, dot controls, alt text — is kept; only the size went back. The two
+pinned checks in `tests/landing-type-scale.test.mjs` that asserted the fluid
+stage now assert the restore instead (written reason: explicit owner
+request this phase).
+
+### Reviews page (the white-surface bug)
+
+`/reviews` (`PublicReviews.jsx`) was written light-first with `dark:`
+fallbacks (`bg-white dark:bg-gray-800`, section gradient `from-gray-50 to
+white`). But the site's theme policy is **fixed dark**: `body` is
+`var(--bgColor)` (#1f242d), surfaces are `var(--sbgColor)` (#323946), the
+accent is `mainColor` (#0ef) — and although Tailwind runs `darkMode:
+'class'`, nothing in the app ever adds the `dark` class (`ThemeProvider`
+only sets CSS variables). So every `dark:` fallback was dead and the page
+rendered as a **white page with white cards** on a dark site — the "white
+not corresponding to the theme policy" report.
+
+Fix: the page now uses the same tokens as the rest of the site — `bg-bgColor`
+section, `bg-sbgColor` cards/skeletons/pagination, `mainColor` for the CTA,
+avatar, active page and liked state (with dark text on the cyan, matching
+the site's accent usage), `white/10` borders and `gray-300/400` text for
+body/secondary. No `dark:` variants remain in the file. Component logic,
+props, API calls, socket/cross-tab sync, pagination windowing, a11y labels
+and the `ReviewForm` modal are untouched — surface classes only.
+
+### Verification and what is not verified
+
+`npm run check` exit 0 (lint warnings pre-existing; full `npm test` incl.
+the updated pinned checks and the Phase 56 boot-contract smoke test; Vite
+production build). The updated size checks pass against the served CSS
+source values. **Not verified:** rendered pixels (no browser in this
+environment) — the restore is asserted from source and computed values, as
+in previous phases.
+
+Per the explicit **"merge, push"** instruction the changes were pushed to
+the active branch and merged into `main` via pull request. PR #4 remains
+open and untouched.
