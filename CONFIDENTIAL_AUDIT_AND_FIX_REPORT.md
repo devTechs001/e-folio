@@ -4198,6 +4198,27 @@ been observed rendering or printed.
     accepted; a pinned-connection fetch (resolve once, dial the resolved IP
     with a matching Host) would close it if this endpoint is ever exposed
     beyond the owner.
+83. Phase 55 follow-up: the 45 remaining API mismatches all live in four
+    orphaned, never-imported files (root `api/api.service.js`, root
+    `services/aiAssistant.service.js`, `src/services/apiProxy.js`,
+    `src/services/aiservice.js`) that call pre-migration endpoint shapes
+    (`/user/*`, `/files/*`, `/portfolio-editor/*`, `/conversations`,
+    `/ai/voices`, `/ai/speech`, …). They are dead code with zero runtime
+    effect and the parity gate does not fail on them (legacy-only). The
+    owner may choose to delete them (note `apiProxy.js` is referenced by
+    `tests/live-preview-lag.test.mjs`, which would need that entry removed)
+    or to leave them as retained reference. Not deleted here without an
+    explicit instruction.
+84. Phase 55 follow-up: the parity auditor is static and pattern-based. It
+    cannot see a `fetch()` whose options object exceeds the 600-char method
+    window, or a call built from a runtime-constructed path (a template
+    literal assembled from variables). Those would not appear as gaps either
+    way. The 575 collected calls are the literal, statically-visible ones.
+85. Phase 55 follow-up: `compat.routes.js` (mounted at bare `/api`) supplies
+    a second set of legacy-compatible routes. The auditor collects them under
+    the `/` prefix, so a client call that matches a compat alias is counted
+    as matched. If a compat alias is ever removed, the matching client call
+    (if any is live) will surface as a live gap on the next `audit:endpoints`.
 
 ## 3ax. Phases 51–52 — verified CV downloads, and type that fits the root
 
@@ -4438,6 +4459,88 @@ CDNs), the prefill has not been clicked, and a saved project has not been seen
 on the public page here. The DNS-rebind window between resolve and fetch is
 accepted for this owner-only, rate-limited endpoint (backlog 82). The owner
 explicitly requested **merge + push** for this phase.
+
+---
+
+## 3ba. Phase 55 — the API mismatch audit: what is real, what was a phantom
+
+Owner direction: *"find mismatches in the apis (fix) build"*.
+
+### Method
+
+The repo already ships a static endpoint-parity auditor
+(`server/scripts/check-endpoint-parity.js`) that compares every frontend API
+call against the Express routes it registers, splits findings into **live**
+(reachable from `src/main.jsx`) and **legacy** (files the app never imports),
+and fails `--strict` only on live gaps. Rather than trust its output, this
+phase first validated the auditor itself, then fixed what was broken, then
+proved the live surface clean.
+
+### What the auditor reported — and why it was wrong about most of it
+
+The raw run flagged **146** mismatches. Two defects in the auditor turned
+**101** of them into phantoms:
+
+1. **Double prefix.** The `this.get('/api/...')` collector (the old
+   full-prefix call convention) did not strip the `/api` base that the
+   `fetch`/literal collectors already strip. Every such call was compared as
+   `/api/api/...`, so 100 real routes (collaborators, emails, reviews,
+   dashboard, …) were reported as 404s that don't exist.
+2. **Method window.** The `fetch(...)`/`request(...)` option window ended at
+   the first `)` within a fixed character budget. A long `JSON.stringify`
+   body pushed the real `method: 'POST'` past the window, so one genuine POST
+   (the dead tracking service's `pageview`) was reported as a phantom GET
+   against a POST-only route.
+
+Both are fixed in the auditor; the reported count drops **146 → 45**.
+
+### What is actually true
+
+- **The live app has zero API mismatches.** 530 of 575 statically-visible
+  client calls match a server route on path **and** method; the 45 unmatched
+  are all in files the app never imports. I re-derived reachability
+  independently (no dynamic imports, no glob/`require.context`; every one of
+  the 32 "legacy" files confirmed unreferenced except by other legacy files or
+  a test that pins it), so "live gaps = 0" is not an artefact of the tool.
+- **45 real mismatches remain, all in four orphaned, pre-migration files**
+  calling retired endpoint shapes: root `api/api.service.js` (18), root
+  `services/aiAssistant.service.js` (13), `src/services/apiProxy.js` (12),
+  `src/services/aiservice.js` (2). Examples: `/user/profile` (now
+  `/profile`), `/files/*` (now `/media/files/*`), `/portfolio-editor/*` (now
+  `/portfolio/*`), `/conversations` (now `/ai/conversations`), `/ai/voices`
+  and `/ai/speech` (never existed).
+- These are **dead code**: unreachable from the bundle, zero runtime effect,
+  and the `--strict` gate deliberately does not fail on legacy-only gaps.
+  They were **not deleted**: `src/services/apiProxy.js` is pinned by
+  `tests/live-preview-lag.test.mjs` (the repo keeps these as retained
+  reference), and deletion was not explicitly instructed. Backlog 83 records
+  the owner's options.
+
+### Fix and verification
+
+The auditor's two defects are fixed and pinned. `tests/api-mismatch-audit.test.mjs`
+(7 checks, wired in as `test:api-mismatch-audit`) re-runs the auditor's own
+`analyse()` and asserts: **live gaps = 0**; no reported gap carries a doubled
+`/api/api` prefix; the full-prefix legacy calls (`GET /collaborators`,
+`GET /emails`) now match instead of mismatch; the long-body `pageview` keeps
+its real POST method; every remaining gap lives only in the four known
+orphans; and the retired endpoints (`/portfolio-editor/config`,
+`/user/profile`, `/files/upload`, `/conversations`, `/ai/voices`,
+`/ai/speech`) are still reported as legacy — guarding against a future
+"fix" that papers over the gap with a stub route instead of resolving the
+drift.
+
+`npm test` → **exit 0** (675 prior + 7 new; the parity `--strict` gate runs
+first and passes). `npm run check` → **exit 0**, security audit
+**HIGH 0 / MEDIUM 0 / LOW 0**, build 21.36s. (The root and `server`
+`node_modules` trees had to be reinstalled in this environment first — they
+are excluded from the snapshot; no dependency or manifest changed.)
+
+**Not verified:** the auditor is static; it cannot see a call whose options
+object exceeds the 600-char method window or whose path is built at runtime
+(backlog 84). No browser/DB — but none is needed for this phase, which is a
+static audit and a production build. The four orphaned files were left in
+place; see backlog 83 for the owner's delete/keep decision.
 
 ---
 
