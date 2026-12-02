@@ -265,7 +265,7 @@
 .loader-text {
   font-size: 2.5rem;
   font-weight: 800;
-  font-family: 'Orbitron', 'Poppins', sans-serif;
+  font-family: 'Poppins', sans-serif;
   color: var(--textColor);
   margin-bottom: 2rem;
 }

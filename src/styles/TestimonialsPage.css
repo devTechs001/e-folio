@@ -70,7 +70,10 @@
         radial-gradient(ellipse at 100% 100%, rgba(124, 58, 237, 0.16), transparent 52%),
         color-mix(in srgb, var(--sbgColor, #0d1524) 88%, transparent);
     box-shadow: 0 24px 60px -34px rgba(0, 0, 0, 0.7), inset 0 1px 0 rgba(255, 255, 255, 0.06);
-    backdrop-filter: blur(14px);
+    /* Phase 49 — no backdrop-filter here. The panel already sits on an opaque
+       gradient, so the blur bought nothing visually while forcing the browser to
+       re-composite the region on every scroll frame. With a lot of cards on a
+       long page that is exactly where the scroll starts to feel heavy. */
 }
 
 .tst-hero-copy { flex: 1 1 380px; min-width: 0; }
@@ -418,6 +421,15 @@
 .tst-grid--scroll::-webkit-scrollbar-thumb {
     background: color-mix(in srgb, var(--mainColor, #00efff) 45%, transparent);
     border-radius: 999px;
+}
+
+/* Phase 49 — each card is a self-contained box, so the browser can skip layout
+   and paint for the ones scrolled out of view. This is the single biggest win on
+   a long testimonial list. */
+.tst-grid--scroll > .tst-card,
+.tst-grid--scroll > .tst-row {
+    content-visibility: auto;
+    contain-intrinsic-size: auto 320px;
 }
 
 .tst-grid--scroll:focus-visible {
@@ -871,8 +883,13 @@
     align-items: center;
     justify-content: center;
     padding: 1rem;
+    /* Phase 49 — the modal backdrop keeps its blur (it is only painted while a
+       quote is open, and it genuinely focuses the dialog), but is told to be its
+       own compositing layer up front so opening it does not re-layer the page. */
     background: rgba(2, 6, 23, 0.72);
     backdrop-filter: blur(6px);
+    will-change: opacity;
+    contain: layout paint;
 }
 .tst-modal {
     position: relative;

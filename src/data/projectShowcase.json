@@ -37,7 +37,7 @@
       "slug": "homescape-property-marketplace",
       "title": "HomeScape — Property Marketplace",
       "label": "Featured · Property marketplace",
-      "url": "https://homescape-pro.netlify.app/",
+      "url": "https://home-scape-platform.netlify.app/",
       "linkLabel": "Browse properties",
       "description": "A property marketplace for finding a home: search listings by type, city and price, contact owners, save properties and request viewings.",
       "features": [
@@ -102,6 +102,44 @@
       ],
       "verifiedAt": "2026-11-03",
       "linkLabel": "Open the studio site"
+    },
+    {
+      "slug": "aurastudio-3d",
+      "title": "AuraStudio 3D — Virtual Instrument & AI Workstation",
+      "label": "Featured · 3D audio workstation",
+      "url": "https://aura-keyz.netlify.app/showcase",
+      "description": "A virtual instrument and AI arrangement studio: a 3D concert hall you can play, an 88-key calibrated grand piano, a multi-kit drum booth, 3D rotary voice knobs and an AI session band that arranges around you. Runs as a native desktop engine and in the browser.",
+      "features": [
+        "Interactive 3D concert hall with an 88-key concert grand and spatial HRTF listening",
+        "88-key pitch calibration applied across every voice, with a measured stretch curve",
+        "Colored-Chords keybed linking root, guide tones and extensions to the chord progression",
+        "Multi-kit acoustic drum booth with choke groups and a 25-genre AI session band",
+        "Eight 3D rotary voice knobs with MIDI CC learn and 24-bit WAV export"
+      ],
+      "securityNotes": [
+        "The showcase page is a public presentation of the instrument; the studio itself runs locally",
+        "Native and browser builds are decoupled across IPC and WebAudio bridges",
+        "No account is required to explore the showcase"
+      ],
+      "category": "Web",
+      "status": "live",
+      "technologies": [
+        "C++20",
+        "Rust",
+        "Python",
+        "React",
+        "Three.js",
+        "WebAudio"
+      ],
+      "tags": [
+        "audio",
+        "3d",
+        "music",
+        "virtual-instrument",
+        "ai"
+      ],
+      "verifiedAt": "2026-11-03",
+      "linkLabel": "Open the showcase"
     }
   ]
 }

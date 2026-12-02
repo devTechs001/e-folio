@@ -25,7 +25,7 @@ const check = (name, fn) => {
 
 check('the CellarKeep project link is stored exactly once in the shared JSON', () => {
     const data = json('src/data/projectShowcase.json');
-    assert.equal(data.projects.length, 3);
+    assert.equal(data.projects.length, 4);
     assert.equal(data.projects[0].url, URL);
     assert.equal(data.projects[0].slug, 'cellarkeep-client-portal');
     assert.equal(data.projects[0].title, 'CellarKeep — Client Portal');
@@ -38,12 +38,13 @@ check('HomeScape is an append-only second entry with the exact supplied URL', ()
     const data = json('src/data/projectShowcase.json');
     const project = data.projects.find(p => p.slug === 'homescape-property-marketplace');
     assert.ok(project, 'the HomeScape entry must exist');
-    assert.equal(project.url, 'https://homescape-pro.netlify.app/');
+    assert.equal(project.url, 'https://home-scape-platform.netlify.app/');
     assert.equal(project.title, 'HomeScape — Property Marketplace');
     assert.equal(project.category, 'Web');
     assert.equal(project.status, 'live');
     assert.equal(project.linkLabel, 'Browse properties');
-    assert.equal((read('src/data/projectShowcase.json').match(/homescape-pro\.netlify\.app\//g) || []).length, 1);
+    // Phase 49 — the original subdomain went dead; nothing may link to it now.
+    assert.doesNotMatch(read('src/data/projectShowcase.json'), /homescape-pro\.netlify\.app/);
     assert.equal(data.projects[0].slug, 'cellarkeep-client-portal');
     assert.equal(data.projects[0].url, URL);
     assert.equal(data.projects[0].linkLabel, 'Open client portal');

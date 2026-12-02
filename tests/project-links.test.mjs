@@ -113,7 +113,7 @@ check('the previously published showcase links are unchanged', () => {
     // Phase 45 appended a third record; the existing two must not move or change.
     assert.ok(showcase.length >= 2);
     assert.equal(showcase[0].url, 'https://liqourstor.netlify.app/client');
-    assert.equal(showcase[1].url, 'https://homescape-pro.netlify.app/');
+    assert.equal(showcase[1].url, 'https://home-scape-platform.netlify.app/');
     // Every showcase entry must remain a plain HTTPS link.
     for (const project of showcase) {
         const parsed = new URL(project.url);

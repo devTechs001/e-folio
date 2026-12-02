@@ -25,8 +25,8 @@ export const themes = {
         textSecondary: '#b0b0b0',
         border: 'rgba(0, 239, 255, 0.2)',
         gradient: 'linear-gradient(135deg, #00efff 0%, #00d4ff 100%)',
-        fontFamily: "'Orbitron', 'Poppins', sans-serif",
-        fontHeading: "'Orbitron', sans-serif",
+        fontFamily: "'Poppins', sans-serif",
+        fontHeading: "'Poppins', sans-serif",
         fontBody: "'Poppins', sans-serif"
     },
     professional: {
@@ -249,8 +249,8 @@ export const themes = {
         textSecondary: '#e0e0ff',
         border: 'rgba(255, 0, 255, 0.3)',
         gradient: 'linear-gradient(135deg, #ff00ff 0%, #00ffff 100%)',
-        fontFamily: "'Orbitron', sans-serif",
-        fontHeading: "'Orbitron', sans-serif",
+        fontFamily: "'Poppins', sans-serif",
+        fontHeading: "'Poppins', sans-serif",
         fontBody: "'Space Grotesk', sans-serif"
     },
     gradient: {

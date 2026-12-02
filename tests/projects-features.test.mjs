@@ -65,7 +65,7 @@ check('all sixteen grid records are published, plus the two showcase cards', () 
     const grid = projects();
     // Phase 36 appended two owner-supplied records after the fourteen originals.
     assert.equal(grid.length, 16);
-    assert.equal(json('src/data/projectShowcase.json').projects.length, 3);
+    assert.equal(json('src/data/projectShowcase.json').projects.length, 4);
     assert.equal(grid.length + 2, 18);
     assert.deepEqual(grid.slice(0, 8).map(p => p.title), ORIGINAL_EIGHT);
     assert.deepEqual(grid.slice(8, 14).map(p => p.title), RESTORED.map(r => r.title));

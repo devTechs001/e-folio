@@ -39,6 +39,18 @@ const LIST_PAGE_SIZE = 8;
 const isSampleTestimonial = (item) =>
   Array.isArray(item?.tags) && item.tags.includes(SAMPLE_TAG);
 
+/**
+ * A cheap identity signature for the feed.
+ *
+ * Only the fields that change what a visitor sees are included, so a poll that
+ * returns the same quotes in the same order produces the same string and the
+ * list is not re-rendered.
+ */
+const feedSignature = (list) =>
+  (Array.isArray(list) ? list : [])
+    .map(item => `${item.id}|${item.likes || 0}|${item.rating || 0}|${String(item.content || '').length}`)
+    .join('~');
+
 const readPreviewFlag = () => {
   try {
     const params = new URLSearchParams(window.location.search);
@@ -156,7 +168,14 @@ const Testimonials = () => {
         setContentSource(source);
       }
 
-      setItems(display);
+      // Phase 49 — only replace the array when something actually changed.
+      //
+      // The 30-second poll and every socket broadcast called this with a fresh
+      // array of freshly mapped objects, so React re-rendered every card even
+      // when not one word had changed. Mid-scroll that shows up as a stutter.
+      // A signature comparison keeps the previous array identity when the feed
+      // is unchanged, and React then skips the whole list.
+      setItems(previous => (feedSignature(previous) === feedSignature(display) ? previous : display));
       setFeedStatus(reviewFeed.status
         ? { testimonials: source !== 'snapshot', reviews: true }
         : { testimonials: source !== 'snapshot', reviews: false });

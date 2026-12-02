@@ -16,7 +16,7 @@ export const themePresets = {
         success: '#10b981',
         error: '#ef4444',
         warning: '#f59e0b',
-        fontHeading: "'Orbitron', sans-serif",
+        fontHeading: "'Poppins', sans-serif",
         fontBody: "'Poppins', sans-serif"
     },
 
@@ -35,7 +35,7 @@ export const themePresets = {
         success: '#10b981',
         error: '#ef4444',
         warning: '#f59e0b',
-        fontHeading: "'Orbitron', sans-serif",
+        fontHeading: "'Poppins', sans-serif",
         fontBody: "'Poppins', sans-serif"
     },
 
@@ -54,7 +54,7 @@ export const themePresets = {
         success: '#10b981',
         error: '#ef4444',
         warning: '#f59e0b',
-        fontHeading: "'Orbitron', sans-serif",
+        fontHeading: "'Poppins', sans-serif",
         fontBody: "'Poppins', sans-serif"
     },
 
@@ -73,7 +73,7 @@ export const themePresets = {
         success: '#22c55e',
         error: '#ef4444',
         warning: '#f59e0b',
-        fontHeading: "'Orbitron', sans-serif",
+        fontHeading: "'Poppins', sans-serif",
         fontBody: "'Poppins', sans-serif"
     },
 
@@ -92,7 +92,7 @@ export const themePresets = {
         success: '#10b981',
         error: '#ef4444',
         warning: '#fbbf24',
-        fontHeading: "'Orbitron', sans-serif",
+        fontHeading: "'Poppins', sans-serif",
         fontBody: "'Poppins', sans-serif"
     },
 
@@ -111,7 +111,7 @@ export const themePresets = {
         success: '#10b981',
         error: '#ef4444',
         warning: '#f59e0b',
-        fontHeading: "'Orbitron', sans-serif",
+        fontHeading: "'Poppins', sans-serif",
         fontBody: "'Poppins', sans-serif"
     },
 
@@ -130,7 +130,7 @@ export const themePresets = {
         success: '#10b981',
         error: '#ef4444',
         warning: '#f59e0b',
-        fontHeading: "'Orbitron', sans-serif",
+        fontHeading: "'Poppins', sans-serif",
         fontBody: "'Poppins', sans-serif"
     },
 
@@ -149,7 +149,7 @@ export const themePresets = {
         success: '#10b981',
         error: '#ef4444',
         warning: '#f59e0b',
-        fontHeading: "'Orbitron', sans-serif",
+        fontHeading: "'Poppins', sans-serif",
         fontBody: "'Poppins', sans-serif"
     },
 
@@ -168,7 +168,7 @@ export const themePresets = {
         success: '#10b981',
         error: '#ef4444',
         warning: '#f59e0b',
-        fontHeading: "'Orbitron', sans-serif",
+        fontHeading: "'Poppins', sans-serif",
         fontBody: "'Poppins', sans-serif"
     },
 
@@ -187,7 +187,7 @@ export const themePresets = {
         success: '#10b981',
         error: '#b91c1c',
         warning: '#f59e0b',
-        fontHeading: "'Orbitron', sans-serif",
+        fontHeading: "'Poppins', sans-serif",
         fontBody: "'Poppins', sans-serif"
     },
 
@@ -225,7 +225,7 @@ export const themePresets = {
         success: '#10b981',
         error: '#ef4444',
         warning: '#f59e0b',
-        fontHeading: "'Orbitron', sans-serif",
+        fontHeading: "'Poppins', sans-serif",
         fontBody: "'Poppins', sans-serif"
     }
 };

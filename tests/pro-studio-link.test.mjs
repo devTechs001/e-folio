@@ -23,7 +23,7 @@ const json = rel => JSON.parse(read(rel));
 
 const STUDIO = 'https://pro-studio-master.netlify.app/';
 const CELLARKEEP = 'https://liqourstor.netlify.app/client';
-const HOMESCAPE = 'https://homescape-pro.netlify.app/';
+const HOMESCAPE = 'https://home-scape-platform.netlify.app/';
 const NETGATE = 'https://net-gate-portal.netlify.app/';
 
 let passed = 0;
@@ -50,7 +50,9 @@ check('it was appended without disturbing the existing entries', () => {
     const projects = showcase();
     assert.equal(projects[0].url, CELLARKEEP);
     assert.equal(projects[1].url, HOMESCAPE);
-    assert.equal(projects[projects.length - 1].slug, 'pro-studio-master');
+    // Phase 49 appended AuraStudio 3D after this one, so assert position rather
+    // than "last" — the guarantee is that existing entries were not reshuffled.
+    assert.equal(projects[2].slug, 'pro-studio-master');
     assert.equal(new Set(projects.map(p => p.slug)).size, projects.length, 'duplicate slug');
     assert.equal(new Set(projects.map(p => p.url)).size, projects.length, 'duplicate url');
 });

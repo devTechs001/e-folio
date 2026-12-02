@@ -39,8 +39,8 @@ check('all sixteen grid records are published, plus the featured cards', () => {
     const projects = snapshotProjects();
     assert.equal(projects.length, 16);
     for (const title of RESTORED) assert.ok(projects.some(p => p.title === title), `${title} is missing`);
-    assert.equal(showcase().length, 3);
-    assert.equal(projects.length + showcase().length, 19, 'the page must show 19 projects in total');
+    assert.equal(showcase().length, 4);
+    assert.equal(projects.length + showcase().length, 20, 'the page must show 20 projects in total');
     assert.equal(new Set(projects.map(p => p.title)).size, projects.length);
     // A showcase record must never duplicate a grid record.
     const gridTitles = new Set(projects.map(p => p.title));
@@ -163,7 +163,7 @@ check('NetGate and every protected link file are unchanged', () => {
     assert.equal(json('src/data/testimonialSamples.json').previewUrl, NETGATE);
     assert.equal((read('src/data/publicSnapshot.json').match(/net-gate-portal\.netlify\.app\//g) || []).length, 3);
     assert.equal(showcase()[0].url, 'https://liqourstor.netlify.app/client');
-    assert.equal(showcase()[1].url, 'https://homescape-pro.netlify.app/');
+    assert.equal(showcase()[1].url, 'https://home-scape-platform.netlify.app/');
     assert.ok(read('src/data/publicSnapshot.json').includes('https://bizsolutionz.netlify.app/'));
 });
 

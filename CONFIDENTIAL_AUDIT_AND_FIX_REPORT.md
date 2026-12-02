@@ -3692,6 +3692,90 @@ and the compiled CSS carries the new values.
 
 ---
 
+## 3av. Phase 49 — one typeface, a new showcase entry, and scroll performance
+
+Owner request: *"use the index.css fonts, add https://aura-keyz.netlify.app/showcase
+to project, projects loading state (prevent the lagging, make smooth), loading of
+testimonials while scrolling"*, plus the HomeScape link replacement carried over
+from the previous turn.
+
+### 1. The site is one typeface
+
+`index.css` has always defined Poppins as the base family. Three chrome
+overrides (`Header.css`, `Footer.css`, `LandingPage.css`) and the CV component
+asked for Orbitron, and a Tailwind class in `ReviewFloatingButton` asked for it
+too — a family that was rendering against a set of weights that no longer
+matched. All of them now inherit Poppins.
+
+Worth recording what was *not* changed. Orbitron was removed from the font
+request, but **Inter and Montserrat were kept** after an initial removal proved
+wrong: they are not chrome. They are options in the CV and portfolio font
+pickers, and `ThemeContext` writes `fontBody` onto the body for some themes, so
+dropping them would have silently degraded a working feature to a system
+fallback. A check now guards both directions.
+
+`fontHeading` in the theme presets was dead configuration — nothing read it — and
+is now the site typeface rather than an unloaded one.
+
+### 2. AuraStudio 3D added to the showcase
+
+Fetched and verified before writing anything. The record is appended as the
+fourth entry with the live URL, a five-item feature list drawn from the page, and
+`verifiedAt: 2026-11-03`. No metrics, install counts or user numbers are claimed.
+
+### 3. Projects loading no longer blanks the page
+
+Two separate causes, both fixed:
+
+- The page returned a **full-screen spinner** in place of the entire page until
+  the fetch settled. It now always renders its shell and shows skeleton cards
+  laid out on the real grid template, so nothing jumps when the data lands.
+- The fetch itself was the delay. The bundled catalogue is already in memory, so
+  it is now **painted immediately** and then reconciled with the live response.
+  It is labelled as the saved copy, never as live data.
+
+The skeleton sweep stops for `prefers-reduced-motion`.
+
+### 4. Testimonials stop working while you scroll
+
+Three real costs, none of them about the number of records:
+
+- The 30-second poll and every socket broadcast called `setItems` with a fresh
+  array of freshly mapped objects, so **every card re-rendered even when nothing
+  had changed**. A signature comparison now keeps the previous array identity
+  when the feed is unchanged, and React skips the list entirely.
+- The hero panel carried a `backdrop-filter` over an already-opaque gradient: no
+  visual gain, and a persistent re-composite on every scroll frame. Removed.
+- Offscreen cards now use `content-visibility: auto` with a reserved intrinsic
+  size, so the browser skips layout and paint for rows you cannot see. The modal
+  backdrop keeps its blur but is promoted up front so opening it does not
+  re-layer the page.
+
+No scroll listener was added — scrolling deliberately stays free of JS work.
+
+### 5. HomeScape link
+
+`homescape-pro.netlify.app` is dead (verified twice). The showcase record now
+points at `home-scape-platform.netlify.app`, which was already the URL the
+Projects grid used for the same product.
+
+### Verification
+
+`tests/fonts-loading.test.mjs` — **18 checks**, wired as `test:fonts-loading`.
+Six count-pinned suites and five URL-pinned suites were updated; two
+"appears exactly once" assertions were inverted to "must never appear", which is
+the invariant that actually matters now.
+
+`npm test` — **608 checks, 0 failures**. `npm run check` — exit 0, **0 security
+findings**, 679 warnings, build 18.79s. `/`, `/projects`, `/testimonials`,
+`/about` all serve 200.
+
+Not verified: there is no browser driver in this environment, so the skeleton,
+the scroll smoothness and the reduced-motion path are covered by static and
+contract checks only — none has been observed rendering.
+
+---
+
 ## 4. Residual risk & prioritised backlog
 
 1. **Rotate all exposed credentials** and decide on a history purge (approval
@@ -3993,6 +4077,17 @@ and the compiled CSS carries the new values.
 69. Phase 48 follow-up: the 6.4rem name at 1280px+ has not been eyeballed in a
     browser. If it crowds the availability pill or the typed line, reduce the
     top step only — the test pins all five values, so change them together.
+70. Phase 49 follow-up: **seed the new showcase record** — `npm run
+    seed:showcase`. It reaches the render from the bundled JSON immediately, but
+    the database copy needs the seeder run, and there is no database here.
+71. Phase 49 follow-up: confirm `content-visibility: auto` on testimonial cards
+    in a real browser. It can affect in-page find and scroll anchoring in some
+    engines; if a card fails to appear on load, the reserved `320px` is the value
+    to adjust.
+72. Phase 49 follow-up: measure. The three testimonial changes each target a
+    distinct cost, but no profiling was possible here. If scrolling is still
+    heavy, the next suspects are the card box-shadows and the avatar images, not
+    the list itself.
 
 ---
 

@@ -1344,3 +1344,83 @@
   .tech-scroller__strip { scroll-behavior: auto; }
   .projects-scroll-progress { box-shadow: none; }
 }
+
+/* ==================== PHASE 49 — LOADING SKELETON ====================
+   Replaces the blank full-page spinner. The skeleton mirrors the real grid's
+   column template so the cards land in the same places when data arrives, which
+   is what stops the visible jump. */
+
+.project-skeleton {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  padding: 0;
+  border-radius: 20px;
+  background: color-mix(in srgb, var(--sbgColor, #323946) 70%, transparent);
+  border: 1px solid color-mix(in srgb, var(--textColor) 8%, transparent);
+  overflow: hidden;
+  animation: projectSkeletonIn 0.4s ease both;
+}
+
+.project-skeleton__media {
+  height: 180px;
+  background: color-mix(in srgb, var(--textColor) 7%, transparent);
+}
+
+.project-skeleton__line {
+  height: 0.75rem;
+  margin: 0 1rem;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--textColor) 9%, transparent);
+}
+
+.project-skeleton__line--title {
+  height: 1.1rem;
+  width: 65%;
+  margin-top: 0.25rem;
+}
+
+.project-skeleton__line--short {
+  width: 40%;
+  margin-bottom: 1.1rem;
+}
+
+/* One shared sweep, so six boxes do not each run their own animation. */
+.project-skeleton__media,
+.project-skeleton__line {
+  position: relative;
+  overflow: hidden;
+}
+
+.project-skeleton__media::after,
+.project-skeleton__line::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  transform: translateX(-100%);
+  background: linear-gradient(
+    90deg,
+    transparent,
+    color-mix(in srgb, var(--textColor) 8%, transparent),
+    transparent
+  );
+  animation: projectSkeletonSweep 1.4s ease-in-out infinite;
+}
+
+@keyframes projectSkeletonSweep {
+  100% { transform: translateX(100%); }
+}
+
+@keyframes projectSkeletonIn {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: none; }
+}
+
+/* Respect the visitor's motion preference: a shimmer is decorative. */
+@media (prefers-reduced-motion: reduce) {
+  .project-skeleton,
+  .project-skeleton__media::after,
+  .project-skeleton__line::after {
+    animation: none;
+  }
+}
