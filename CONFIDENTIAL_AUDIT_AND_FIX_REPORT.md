@@ -4286,6 +4286,25 @@ been observed rendering or printed.
     the module loads and only that path answers with a clear error. If
     xlsx export is wanted: `npm i exceljs` in `server/` and expose a
     `format=excel` option (the route currently validates `csv|json`).
+98. Phase 61: the live Render backend service runs `npm install` /
+    `npm start` (per the deploy log) while `render.yaml` declares
+    `corepack enable && pnpm install` / `pnpm start`. The yaml and the
+    actual service config disagree — align them (and then keep the
+    matching lockfile authoritative). Until then the exact pins in
+    `server/package.json` (pdfkit 0.15.2, fontkit 1.9.0) make the
+    resolved tree identical under either package manager.
+99. Phase 61: the /reviews page (PublicReviews) still uses Tailwind
+    utilities that resolve to nothing — `bg-mainColor`, `bg-sbgColor`,
+    `bg-bgColor`, `text-mainColor`, `border-mainColor/10` are not
+    defined in `tailwind.config.js` (only `primary/secondary/dark/
+    accent` exist), so the page-level "Write a Review" button and card
+    surfaces render without their intended colours. Phase 61 scope was
+    the modal only; fix the page utilities (arbitrary-value
+    `bg-[var(--mainColor)]`-style or a page CSS file) next.
+100. Phase 61: the Render deploy log shows 36 npm-audit vulnerabilities
+    (5 critical) in the server tree — pre-existing, not introduced by
+    this phase. Run an audit on a machine with registry access and
+    triage the criticals (several "do not require attention" per npm).
 
 ## 3ax. Phases 51–52 — verified CV downloads, and type that fits the root
 
@@ -5128,3 +5147,99 @@ exit 0; full `npm run check` (lint + entire Node test suite + Vite build)
 run at commit time. Export engine exercised directly: CSV header + rows,
 valid `%PDF-` output, `calculateNextRun` sane. Not verified: a rendered
 browser session (none available here) and live Render deployment.
+
+## 3bg. Phase 61 — production boot crash (pdfkit/fontkit on Node 18) + review modal onto the theme
+
+Two directives in one phase: (1) the merged Phase 60 build **crash-looped
+the production backend at boot** on Render (deploy log supplied by the
+owner); (2) *"the review … linked to the review page … only the modal of
+the page … restyling to stick to thematic discipline"* — scope: the
+"Leave a Review" modal only.
+
+### 1. The boot crash: an ESM-only dependency on a Node 18 runtime
+
+Production log (Render, Node 18.20.8 — per `server/package.json` engines):
+
+```
+ERR_REQUIRE_ESM: require() of ES Module
+  .../fontkit/dist/node/index.js from .../pdfkit/js/pdfkit.js
+  ← ExportService.js:3  ← compat.routes.js:34  ← server.js:72
+→ fatal, before the server binds → crash loop
+```
+
+Root cause chain:
+- Phase 60 added `pdfkit@^0.21.0` → its `fontkit@^3.0.0` is **ESM-only**
+  (`"type": "module"`, no CJS entry). Node 18 cannot `require()` ESM at
+  all (require-of-ESM landed in 20.19/22.12+).
+- `@noble/ciphers@2.4.0` in the same tree even declares
+  `engines: node >= 20.19.0` — it could never have run on this backend.
+- The require sat at **module level** in `ExportService.js`, i.e. on the
+  startup chain `server.js → compat.routes → ExportService`, so one
+  optional export feature took down the whole API.
+- Why local gates were green: this workspace runs **Node 22**, where
+  require-of-ESM works. Environment divergence against the declared
+  Node 18 target — the test suite has no Node 18 leg (backlog note).
+
+Fix (both halves deliberate):
+1. **Compatibility:** `pdfkit` pinned to exactly **0.15.2** (last line
+   with the CJS `fontkit@^1.8.1` tree) and `fontkit` pinned directly to
+   exactly **1.9.0** (its resolved build is dual-published:
+   `exports.require → dist/main.cjs`, a self-contained CJS bundle that
+   only requires bare CJS packages — verified). No carets: an un-pinned
+   range is how this class of break comes back.
+2. **Structure:** `require('pdfkit')` moved **inside `exportToPDF()`**
+   (same lazy pattern as `exceljs`). An optional, heavyweight dependency
+   can never again sit on the startup require chain; worst case it now
+   degrades to a clean 500 on the one endpoint that uses it.
+
+`server/pnpm-lock.yaml` regenerated: pdfkit 0.15.2 / fontkit 1.9.0, the
+Node-20-only `@noble/*` entries gone, classic CJS pdfkit tree in.
+Regression test `tests/pdfkit-boot-safety.test.mjs` (5 checks, wired into
+`npm test`): exact pins, lazy-require placement, the production crash
+chain loads, fontkit resolves to a CJS entry (the Node 18 rule), PDF
+still generates.
+
+Also observed: the Render deploy ran **`npm install` / `npm start`**
+while `render.yaml` declares `corepack enable && pnpm install` /
+`pnpm start` — the live service config and the yaml disagree (backlog
+98). The exact pins make the outcome identical under either manager.
+
+### 2. The "Leave a Review" modal, onto the theme (scope: modal only)
+
+`ReviewForm.jsx` (the modal the /reviews page button opens, shared with
+the Testimonials page) was the last light-first surface on the site:
+`bg-white dark:bg-gray-800` shells, `text-gray-*` type, `border-gray-*`
+dividers, blue→purple gradient progress/Next button, `from-green-500`
+submit, `text-blue-600` links/checkbox. Because the `dark` class is
+**never** applied on this site, every `dark:` half was dead — the modal
+rendered as a **white sheet with off-palette blue/purple buttons** over
+the dark page (the Phase 57 white-surface disease, one layer deeper).
+
+Restyle = theme tokens only (set by ThemeContext on `<html>`):
+`--surface-color` (form + success shells), `--bgColor` (inputs, inset
+panels, progress track, Back button), `--textColor` / `--text-secondary`
+(type), `--border-color` (dividers/input borders), `--mainColor`
+(progress fill, Next/Submit, upload links, checkbox accent, focus rings).
+Semantic policy unchanged: **red** stays for validation errors, **green**
+for the success state (same as the themed `ReviewFloatingButton`).
+Nothing outside the modal was touched (per scope). Pinned by
+`tests/review-modal-theme.test.mjs` (4 checks): no `dark:` variants, no
+white/gray hardcoded surfaces or type, no blue/purple gradient stops,
+all six theme tokens present, behaviour surface intact.
+
+Note (backlog 99): the /reviews **page** around the modal still carries
+unresolvable Tailwind utilities (`bg-mainColor`, `bg-sbgColor`,
+`bg-bgColor`, … — none defined in `tailwind.config.js`), so the page's
+"Write a Review" button and card surfaces don't get their intended
+colours. That is outside this phase's modal-only scope.
+
+### Gates
+
+`node --check` clean; `tests/pdfkit-boot-safety.test.mjs` **5/5**;
+`tests/review-modal-theme.test.mjs` **4/4**; ESLint 0 errors on all
+touched files; `check-endpoint-parity --strict` exit 0; full
+`npm run check` (lint + entire Node test suite + Vite build) **exit 0**
+(build 23.41s, PWA v1.3.0). Not verified: the rendered modal in a
+browser (none available here) and the Node 18 runtime itself (this
+workspace is Node 22) — the lockfile/entry analysis substitutes for the
+latter.
