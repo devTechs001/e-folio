@@ -89,6 +89,7 @@ const asArray = (value) => Array.isArray(value) ? value : [];
 const CVComponent = () => {
   const cvRef = useRef(null);
   const [isGenerating, setIsGenerating] = useState(false);
+  const [actionError, setActionError] = useState('');
   const [loading, setLoading] = useState(true);
   const [source, setSource] = useState(null);
   const [cv, setCv] = useState(DEFAULT_CV);
@@ -154,6 +155,10 @@ const CVComponent = () => {
           setSource('dashboard');
           return;
         }
+        // Phase 50 — `getCV()` resolves rather than throws for an anonymous
+        // visitor, so this used to fall through leaving the source stale. The
+        // public copy is the next real option; the bundled sample is the last.
+        setSource('sample');
         const profile = await api.getOwnerPublicProfile();
         if (cancelled) return;
         const username = profile && profile.success && profile.profile ? profile.profile.username : null;
@@ -183,6 +188,25 @@ const CVComponent = () => {
 
   const { personalInfo, experience, education, skills, projects, achievements } = cv;
 
+  /**
+   * Phase 50 — export the CV that is actually on screen.
+   *
+   * This button used to download a bundled static `CV2.pdf`, so a visitor who had
+   * edited their CV got a stranger's document — or, once the file drifts, nothing
+   * at all. It now prints the rendered CV through the browser's own PDF pipeline,
+   * which reuses the `@media print` rules already defined for `.cv-content` and
+   * therefore stays a vector PDF rather than a screenshot.
+   */
+  const downloadAsPdf = () => {
+    if (typeof window === 'undefined' || typeof window.print !== 'function') {
+      setActionError('This browser cannot open the print dialog. Use “Download as Image” instead.');
+      return;
+    }
+    setActionError('');
+    // Let the button leave its pressed state before the modal print sheet opens.
+    window.setTimeout(() => window.print(), 60);
+  };
+
   const downloadAsImage = async () => {
     setIsGenerating(true);
     try {
@@ -203,7 +227,9 @@ const CVComponent = () => {
       link.href = canvas.toDataURL('image/png');
       link.click();
     } catch (err) {
-      console.error('CV image error:', err);
+      // A visitor on a public page must be told it failed rather than left with
+      // a button that appears to do nothing.
+      setActionError('The image could not be generated. Try “Print / Save as PDF” instead.');
     } finally {
       setIsGenerating(false);
     }
@@ -225,6 +251,9 @@ const CVComponent = () => {
         {source === 'sample' && !loading && (
           <div className="cv-hint">No saved CV found yet — showing a sample. Edit it from the dashboard to make it yours.</div>
         )}
+        {actionError && (
+          <div className="cv-hint cv-hint--error" role="alert">{actionError}</div>
+        )}
         <button onClick={downloadAsImage} disabled={isGenerating} className="download-btn">
           {isGenerating ? (
             <><div className="spinner" /> Generating...</>
@@ -232,9 +261,9 @@ const CVComponent = () => {
             <><Download size={20} /> Download as Image</>
           )}
         </button>
-        <a href={`${import.meta.env.BASE_URL}CV2.pdf`} download className="download-btn pdf-btn">
-          <File size={20} /> Download as PDF
-        </a>
+        <button onClick={downloadAsPdf} className="download-btn pdf-btn">
+          <File size={20} /> Print / Save as PDF
+        </button>
       </div>
 
       <div ref={cvRef} className="cv-content">

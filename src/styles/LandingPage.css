@@ -1093,7 +1093,10 @@
   gap: 0.9rem;
   min-height: 96px;
   padding: 1.1rem 1.25rem;
-  border-radius: 20px;
+  /* Phase 50 — pill geometry. The cards are tall, so a 20px radius read as a
+     rounded rectangle rather than a deliberate shape; half the min-height makes
+     them read as one control. */
+  border-radius: calc(96px / 2);
   border: 1px solid rgba(255, 255, 255, 0.12);
   background: rgba(255, 255, 255, 0.05);
   backdrop-filter: blur(12px);
@@ -1127,6 +1130,8 @@
 .lp-hero .lp-action--primary .lp-action__title { font-size: 1.25rem; }
 .lp-hero .lp-action--primary .lp-action__icon { width: 54px; height: 54px; font-size: 1.4rem; }
 .lp-hero .lp-action--primary::before { background: rgba(255, 255, 255, 0.45); }
+/* Taller card, matching pill: half of its own min-height. */
+.lp-hero .lp-action--primary { border-radius: calc(108px / 2); }
 .lp-hero .lp-action--accent {
   border-color: color-mix(in srgb, var(--mainColor, #00efff) 42%, transparent);
   background: color-mix(in srgb, var(--mainColor, #00efff) 12%, rgba(255, 255, 255, 0.04));
@@ -1140,7 +1145,8 @@
   justify-content: center;
   width: 48px;
   height: 48px;
-  border-radius: 14px;
+  /* Concentric with the pill instead of a rounded square inside it. */
+  border-radius: 50%;
   background: rgba(255, 255, 255, 0.14);
   border: 1px solid rgba(255, 255, 255, 0.18);
   font-size: 1.25rem;
@@ -1162,8 +1168,8 @@
 @media (max-width: 720px) {
   .lp-hero .lp-actions { max-width: 30rem; }
   .lp-hero .lp-actions__secondary { grid-template-columns: minmax(0, 1fr); }
-  .lp-hero .lp-action { min-height: 84px; padding: 0.95rem 1.05rem; }
-  .lp-hero .lp-action--primary { min-height: 96px; padding: 1.15rem 1.2rem; }
+  .lp-hero .lp-action { min-height: 84px; padding: 0.95rem 1.05rem; border-radius: calc(84px / 2); }
+  .lp-hero .lp-action--primary { min-height: 96px; padding: 1.15rem 1.2rem; border-radius: calc(96px / 2); }
   .lp-hero .lp-action__icon { width: 42px; height: 42px; font-size: 1.1rem; }
   .lp-hero .lp-action__title { font-size: 1rem; }
   .lp-hero .lp-action__note { font-size: 0.82rem; }

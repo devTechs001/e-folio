@@ -21,11 +21,13 @@
   gap: 8px;
   padding: 10px 20px;
   border: none;
-  border-radius: 10px;
+  /* Phase 50 — pill-shaped, and the focus ring is explicit rather than relying on
+     the browser default, which the CV's white panel makes nearly invisible. */
+  border-radius: 999px;
   font-size: 14px;
   font-weight: 600;
   cursor: pointer;
-  transition: all 0.2s;
+  transition: transform 0.2s, box-shadow 0.2s, background 0.2s;
   color: #fff;
   background: linear-gradient(135deg, #2563eb, #7c3aed);
   box-shadow: 0 4px 14px rgba(37, 99, 235, 0.35);
@@ -39,6 +41,16 @@
 .download-btn:disabled {
   opacity: 0.6;
   cursor: not-allowed;
+}
+
+.download-btn:focus-visible {
+  outline: 3px solid #1d4ed8;
+  outline-offset: 3px;
+}
+
+/* Phase 50 — a keyboard visitor gets the same lift a mouse user gets. */
+.download-btn:active:not(:disabled) {
+  transform: translateY(0) scale(0.98);
 }
 
 .html-btn {
@@ -59,6 +71,14 @@
 
 .pdf-btn:hover {
   box-shadow: 0 6px 20px rgba(220, 38, 38, 0.5);
+}
+
+/* Phase 50 — the failure message sits with the buttons that produced it. */
+.cv-hint--error {
+  background: #fef2f2;
+  border: 1px solid #fecaca;
+  color: #991b1b;
+  font-weight: 600;
 }
 
 .spinner {
@@ -402,12 +422,38 @@
 }
 
 @media print {
+  /* Phase 50 — the CV now prints through the browser's own pipeline, so the
+     sheet has to be the CV and nothing else: no site header, no footer, no
+     floating controls, no drawer chrome behind it. */
+  @page {
+    margin: 12mm;
+  }
+
+  body > * {
+    visibility: hidden;
+  }
+
+  body .cv-container,
+  body .cv-container * {
+    visibility: visible;
+  }
+
   .cv-container {
+    position: absolute;
+    inset: 0 auto auto 0;
+    width: 100%;
     background: #fff;
     padding: 0;
+    box-shadow: none;
   }
-  .cv-actions {
-    display: none;
+
+  .cv-actions,
+  .cv-loading,
+  .cv-hint,
+  header,
+  footer,
+  nav {
+    display: none !important;
   }
   .cv-content {
     box-shadow: none;

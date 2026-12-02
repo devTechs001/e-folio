@@ -3776,6 +3776,71 @@ contract checks only — none has been observed rendering.
 
 ---
 
+## 3aw. Phase 50 — the CV system and the hero call-to-action
+
+Owner request: *"the build your CV system, button (rounding), functionality"*, and
+then the correction *"the button on the hero section not about page"*.
+
+### The correction, recorded
+
+"Build Your CV" is a hero call-to-action on the landing page (`LandingPage.jsx`),
+not anything in the About section. The first pass read it as the CV page itself.
+The work below covers both halves: the hero button as the owner meant it, and the
+CV flow it leads to.
+
+### 1. The PDF button exported the wrong document
+
+`/cv` — where "Build Your CV" lands — offered "Download as PDF" as an `<a download>`
+pointing at a **bundled static `public/CV2.pdf`**. A visitor who had edited their
+CV got a document unrelated to the one on screen. It now prints the rendered CV
+through the browser's own PDF pipeline, which reuses the `@media print` rules
+already written for `.cv-content` and therefore stays a vector document rather
+than a screenshot.
+
+The print sheet was also not isolated. The CV can render inside a page with a
+site header, footer and floating controls, so printing would have included them.
+`body > *` is now hidden and only `.cv-container` is made visible again, with an
+explicit `@page` margin.
+
+The static `CV2.pdf` is deliberately kept — the footer's Resume link still uses it.
+
+### 2. Two functional defects
+
+- **The page could claim to be showing saved data when it was showing the
+  bundled sample.** `source` was only cleared to `'sample'` at the end of the
+  fallback chain, so any exit before that left it reading `'dashboard'` while the
+  content had already reset to the sample CV. The visitor lost the notice
+  explaining that what they were reading was not their own document.
+- **A failed image export was swallowed** into `console.error` on a public page.
+  It now reports through the same inline banner as any other failure, with
+  `role="alert"` so it is announced.
+
+### 3. The hero buttons
+
+The three CTAs are pill-shaped now: `border-radius: calc(min-height / 2)` on each
+variant, so the taller primary card gets its own matching radius rather than
+inheriting a mismatched one, and the phone breakpoint follows its shorter cards.
+The icon chips became circles so they sit concentrically inside the pill.
+
+Kept deliberately: the existing focus ring, the `prefers-reduced-motion` opt-out,
+the three destinations and their order.
+
+One thing that was **not** changed, because it is not broken: the CV's own action
+row already sits in normal flow, so its buttons are not hidden at any breakpoint.
+
+### Verification
+
+`tests/cv-export-hero.test.mjs` — **11 checks**, wired as `test:cv-export-hero`.
+
+`npm test` — **619 checks, 0 failures**. `npm run check` — exit 0, **0 security
+findings**, 680 warnings, build 22.23s. `/`, `/cv` and `/about` all serve 200.
+
+Not verified: no browser here. `window.print()` output, the print sheet's
+isolation and the pill geometry are covered by contract checks only — none has
+been observed rendering or printed.
+
+---
+
 ## 4. Residual risk & prioritised backlog
 
 1. **Rotate all exposed credentials** and decide on a history purge (approval
@@ -4088,6 +4153,13 @@ contract checks only — none has been observed rendering.
     distinct cost, but no profiling was possible here. If scrolling is still
     heavy, the next suspects are the card box-shadows and the avatar images, not
     the list itself.
+73. Phase 50 follow-up: print the CV to PDF in a real browser and check the
+    sheet. `visibility: hidden` on `body > *` is the standard trick, but a
+    stacking context in the app shell can defeat it; if the page comes out blank
+    or double-height, that is where to look.
+74. Phase 50 follow-up: `window.print()` opens the browser's dialog where the
+    visitor chooses "Save as PDF". If the owner wants a one-click file with no
+    dialog, that needs a PDF library, which is a dependency decision.
 
 ---
 
