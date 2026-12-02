@@ -1,5 +1,5 @@
 /**
- * Phase 55 regression checks: API mismatch audit.
+ * Phase 55 regression checks (extended Phase 58): API mismatch audit.
  *
  * The running app's client calls must match the Express routes (path +
  * method) with zero gaps, and the parity auditor itself must not report
@@ -13,6 +13,12 @@
  *   2. the options window for `fetch(...)` / `request(...)` ended at the
  *      first `)`; a long body argument put the real `method: 'POST'` past
  *      the window, so a genuine POST was reported as a phantom GET.
+ *
+ * Phase 58 closed a third, coverage-shaped blind spot: endpoint *maps*
+ * (e.g. the PUBLIC_ENDPOINTS table, whose values are handed to request()
+ * through a variable) were invisible to every collector, so
+ * GET /api/public/lab 404'd on every page load for months while the audit
+ * still reported zero live gaps. The map collector is now pinned below.
  *
  * The remaining reported mismatches are real and live only in four
  * orphaned files that the app never imports (pre-migration API shapes).
@@ -116,6 +122,30 @@ check('strict mode stays green because legacy gaps do not fail it', () => {
     // The auditor's --strict contract: exit 1 only on live gaps.
     const src = require('fs').readFileSync(path.join(root, 'server/scripts/check-endpoint-parity.js'), 'utf8');
     assert.match(src, /if \(strict && live\.length\) process\.exitCode = 1;/);
+});
+
+/* ------------- Phase 58: endpoint maps are inside the audit net ---------- */
+
+check('endpoint-map calls (src/services) are collected by the audit', () => {
+    // The PUBLIC_ENDPOINTS table passes its values to request() through a
+    // variable — no collector saw them until the Phase 58 map collector.
+    // If coverage regresses, /lab/public must reappear as a live gap, and
+    // the `live.length === 0` checks above would fail loudly.
+    const { collectFrontendCalls } = require(path.join(root, 'server/scripts/check-endpoint-parity.js'));
+    const calls = collectFrontendCalls();
+    const lab = calls.find(c => c.path === '/lab/public' && c.source === 'src/services/publicContent.js');
+    assert.ok(lab, 'GET /lab/public (the real Phase 42 public grid) must be collected');
+    assert.equal(lab.method, 'GET');
+    assert.equal(lab.legacy, false);
+});
+
+check('the retired /public/lab mapping is gone from the client', () => {
+    // The old mapping 404'd on every page load (the public Lab section
+    // silently fell back to its snapshot). Pin the fix so nobody reintroduces
+    // the wrong mount: the Lab router lives at /api/lab, not /api/public.
+    const { collectFrontendCalls } = require(path.join(root, 'server/scripts/check-endpoint-parity.js'));
+    const calls = collectFrontendCalls();
+    assert.ok(!calls.some(c => c.path === '/public/lab'), 'GET /public/lab must not be called anymore');
 });
 
 console.log(`\napi-mismatch-audit: ${passed} checks passed`);

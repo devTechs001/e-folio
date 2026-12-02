@@ -2,9 +2,13 @@
 /**
  * Phase 42 — Lab routes. A separate module from /api/projects.
  *
- * Mounted twice in server.js:
- *   /api/lab         → owner-authenticated management
- *   /api/public/lab  → public read-only listing
+ * Mounted in server.js at /api/lab:
+ *   /api/lab        → owner-authenticated management
+ *   /api/lab/public → public read-only listing
+ *
+ * (Phase 58: this header used to say the public listing lives at
+ * /api/public/lab. That mount never existed — it misled the client
+ * endpoint mapping, which 404'd on every page load.)
  *
  * Nothing here reads or writes the Project collection.
  */

@@ -4249,6 +4249,20 @@ been observed rendering or printed.
     relative to the stage, and the Phase 52 container padding
     (`clamp(0.5rem, 1.5vw, 1.25rem)`) was kept after the size restore. If
     the owner finds the portrait crowded on tablet, trim that padding.
+91. Phase 58: deployed databases still carry the stale
+    `property_1_user_1` index until the server next connects (the fix
+    runs at boot). For immediate relief, drop it manually on each
+    affected database: `db.reviews.dropIndex("property_1_user_1")` —
+    the local `test` db and any Atlas/production db that ever ran the
+    pre-migration schema.
+92. Phase 58: index maintenance works from a known-issues list
+    (`STALE_INDEXES`). A general guard would diff every model's declared
+    indexes against the live db indexes at boot (report or drop
+    drift). Needs owner approval before touching shared databases.
+93. Phase 58: the parity map collector is scoped to `src/services/` —
+    endpoint tables placed in pages or components remain invisible (whole
+    repo scope is unusable while React Router `path:`/`to:` strings
+    exist). Wider coverage would need a key-name or file allow-list.
 
 ## 3ax. Phases 51–52 — verified CV downloads, and type that fits the root
 
@@ -4811,3 +4825,86 @@ in previous phases.
 Per the explicit **"merge, push"** instruction the changes were pushed to
 the active branch and merged into `main` via pull request. PR #4 remains
 open and untouched.
+
+## 3bd. Phase 58 — review-submit 500, the silent /api/public/lab 404, and the audit blind spot
+
+Owner direction: **fix** — the three items diagnosed from the live console
+log: (1) `POST /api/reviews/submit` → 500 (`E11000 duplicate key … index:
+property_1_user_1 dup key: { property: null, user: null }`); (2)
+`GET /api/public/lab?limit=100` → 404 on every page load; (3) the parity
+audit's coverage hole that let (2) stay invisible.
+
+### 1. Review submit: a stale unique index from a pre-migration schema
+
+The current `Review` model has **neither a `property` field nor a `user`
+field and no unique index**; `createReview` writes only name/email/rating/
+comment/title/categories/projectId/recommend/status/ipAddress/userAgent.
+The `property_1_user_1` index therefore comes from an **older schema that
+is no longer in the code** — and Mongoose creates missing declared indexes
+at connect but **never drops indexes the schema no longer declares**, so
+it survives in deployed databases. MongoDB unique indexes treat `null` as
+an ordinary value: every review lands at `(null, null)`, so only the
+**first** review in a database can ever be stored; every later one is
+E11000 → 500. (The 24h same-email duplicate check in the controller is
+the only protection that still exists, and it works.)
+
+Fixes (defense in depth):
+- **New `server/services/indexMaintenance.service.js`** — a documented
+  `STALE_INDEXES` list (`reviews.property_1_user_1`) that drops the exact
+  named index **only when present**, self-logged, never fatal, with an
+  injectable `db` handle for tests. Wired into `server.js` right after the
+  first successful connection (boot path), fire-and-forget.
+- **`createReview` now answers `error.code === 11000` with 409** and a
+  plain message — a data condition never returns 500 from a submit, even
+  if some other stale index ever lingers.
+- Deployed DBs are healed on next server boot; for immediate relief:
+  `db.reviews.dropIndex("property_1_user_1")` (backlog 91).
+
+### 2. The public Lab grid 404'd on every page load
+
+The client mapped the Lab to `/public/lab?limit=100` → `GET
+/api/public/lab` — a route that never existed. The Lab router is mounted
+at `/api/lab`, so the public grid is **`GET /api/lab/public`**
+(`server/routes/lab.routes.js:42`), which returns exactly the shape the
+loader expects (`{ success, experiments, total }`, `limit` honoured).
+Root cause of the mix-up: **stale server comments** claiming the public
+listing lives at `/api/public/lab` (lab.routes.js header,
+lab.controller.js doc) — corrected, with a Phase 58 note explaining the
+misdirection. Fix: `PUBLIC_ENDPOINTS.lab` → `'/lab/public?limit=100'`.
+Both Phase 42 test pins that asserted the wrong path now pin the corrected
+one (written reason: the old path 404'd — this phase).
+
+### 3. The audit blind spot, closed and pinned
+
+Every parity collector saw paths at the call site or with a literal
+`/api/` prefix — never the endpoint **maps** whose values go through a
+variable (`apiService.request(endpoint)`). New collector: object-entry
+values that look like relative route paths, **scoped to `src/services/`**
+(pages/components carry React Router `path:`/`to:` strings that would
+drown the signal — first attempt at whole-repo scope surfaced 70 fake
+"live gaps", all router paths) and **excluding static-asset extensions**
+(image fallbacks like `{ url: '/placeholder-project.jpg' }` are served
+from `public/`, not the API).
+
+New audit summary: **546 server routes, 581 client calls, 536 matched,
+45 legacy gaps (same four orphan files, unchanged), 0 live gaps** — and
+`GET /lab/public` from `publicContent.js` is now inside the net, so any
+future mapping mistake fails `--strict` instead of 404-ing in production.
+Regression checks added to `tests/api-mismatch-audit.test.mjs` (the map
+collector collects `/lab/public`; the retired `/public/lab` mapping is
+gone).
+
+### Gates and what is not verified
+
+`node --check` clean on all touched server files; new
+`tests/stale-index-maintenance.test.mjs` **7/7** (fake-db unit tests for
+drop/skip/no-op/broken-handle, plus source invariants: maintenance runs
+after first successful connection, E11000 → 409); full `npm run check`
+**exit 0** (lint, all tests incl. updated lab pins and Phase 56 boot
+smoke, Vite build 20.81s, PWA); `check-endpoint-parity.js --strict`
+**exit 0**.
+
+**Not verified:** a real MongoDB index drop (no Mongo in this environment
+— the maintenance logic is unit-tested against an injected fake db), and
+the rendered Lab grid (no browser). No push, PR or merge was requested or
+made for this phase; PR #4 remains open and untouched.
