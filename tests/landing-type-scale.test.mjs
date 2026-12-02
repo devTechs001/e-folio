@@ -130,19 +130,36 @@ check('the hero headline keeps its leading and is not force-scaled', () => {
 
 /* ------------------------------ the image -------------------------------- */
 
-check('the portrait is sized fluidly instead of at three fixed steps', () => {
-    const stage = block(read('src/styles/About.css'), '.about-image-stage {');
+// Phase 57 — the owner said the Phase 52 fluid stage read as too large and
+// asked for the previous size back. These two checks pin the restore: the
+// original 288/320/384px steps (the old w-72 / md:w-80 / lg:w-96 footprint),
+// and the fluid clamp gone from the file.
+check('the portrait is back at the previous fixed steps (Phase 57 restore)', () => {
+    const about = read('src/styles/About.css');
+    const stage = block(about, '.about-image-stage {');
     assert.ok(stage, 'the image stage is missing');
-    assert.match(stage, /width: clamp\(26rem, 44vw, 46rem\);/);
-    assert.match(stage, /height: clamp\(26rem, 44vw, 46rem\);/);
+    assert.match(stage, /width: 28\.8rem;/);   // 288px base
+    assert.match(stage, /height: 28\.8rem;/);
+    // The two restored steps, sliced between the @media markers (block()
+    // stops at the first brace, which for a media query is the outer one).
+    const mdStart = about.indexOf('@media (min-width: 768px)');
+    const lgStart = about.indexOf('@media (min-width: 1024px)');
+    assert.ok(mdStart !== -1 && lgStart > mdStart, 'the md/lg step media queries are missing');
+    assert.match(about.slice(mdStart, lgStart), /width: 32rem;/);     // 320px at md
+    assert.match(about.slice(mdStart, lgStart), /height: 32rem;/);
+    assert.match(about.slice(lgStart), /width: 38\.4rem;/);           // 384px at lg
+    assert.match(about.slice(lgStart), /height: 38\.4rem;/);
+    assert.doesNotMatch(about, /clamp\(26rem, 44vw, 46rem\)/,
+        'the Phase 52 fluid stage must be gone');
 });
 
-check('the portrait got larger than the 384px it was capped at before', () => {
-    const cap = px('46');
-    assert.ok(cap > 384, `${cap}px is not larger than the old lg:w-96 cap`);
-    assert.ok(cap <= 480, `${cap}px is too large for the column`);
-    // And the phone size must still fit a 360px viewport (22rem floor = 220px).
-    assert.ok(Math.min(px('28'), 0.74 * 360) <= 360, 'the small stage must fit a narrow phone');
+check('the portrait is capped at the previous 384px again', () => {
+    assert.equal(px('38.4'), 384, 'the lg step must be exactly the old 384px cap');
+    assert.equal(px('32'), 320, 'the md step must be the old 320px');
+    assert.equal(px('28.8'), 288, 'the base step must be the old 288px');
+    // And the base step must still fit a 360px viewport — it did before
+    // Phase 52 (w-72 on a phone) and it does again.
+    assert.ok(px('28.8') <= 360, 'the base step must fit a narrow phone');
 });
 
 check('the fixed Tailwind sizes are gone from the markup', () => {

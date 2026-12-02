@@ -380,30 +380,30 @@
   padding: clamp(0.5rem, 1.5vw, 1.25rem);
 }
 
-/* The portrait stage. One fluid size instead of three hard-coded steps.
-   1rem = 10px in this project (html font-size: 62.5%), so 26rem/46rem are
-   260px/460px: ~450px in the wide column, capped at 460px so it cannot
-   outgrow the text beside it. Previously 288/320/384px. */
+/* The portrait stage. Phase 57 — the owner said the Phase 52 fluid stage
+   (~450–460px) was too large, so the pre-Phase-52 fixed steps are restored:
+   288px base, 320px at md (>=768px), 384px at lg (>=1024px) — exactly the
+   old w-72 / md:w-80 / lg:w-96 footprint. 1rem = 10px in this project
+   (html font-size: 62.5%), so 28.8/32/38.4rem = 288/320/384px. The Phase 52
+   rim, particles and grade are kept; only the size goes back. */
 .about-image-stage {
   position: relative;
-  width: clamp(26rem, 44vw, 46rem);
-  height: clamp(26rem, 44vw, 46rem);
+  width: 28.8rem;
+  height: 28.8rem;
   flex: 0 0 auto;
 }
 
-/* Below the two-column breakpoint the portrait is stacked, so cap it against
-   the viewport instead of the column. */
-@media (max-width: 1023px) {
+@media (min-width: 768px) {
   .about-image-stage {
-    width: clamp(24rem, 62vw, 34rem);
-    height: clamp(24rem, 62vw, 34rem);
+    width: 32rem;
+    height: 32rem;
   }
 }
 
-@media (max-width: 480px) {
+@media (min-width: 1024px) {
   .about-image-stage {
-    width: clamp(22rem, 74vw, 28rem);
-    height: clamp(22rem, 74vw, 28rem);
+    width: 38.4rem;
+    height: 38.4rem;
   }
 }
 
