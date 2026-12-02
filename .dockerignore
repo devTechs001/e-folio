@@ -1,0 +1,12 @@
+.git
+node_modules
+server/node_modules
+.env
+server/.env
+**/.env.local
+**/.env.*.local
+coverage
+.npm
+dist
+out
+build

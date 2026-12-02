@@ -240,8 +240,32 @@ app.use((err, req, res, next) => {
     res.status(statusCode).json({ success: false, message });
 });
 
-// Start server
-connectDB().then(async () => {
+// Start the HTTP server immediately. Render probes /health on every boot, so
+// the process must be listening even while the database is still connecting
+// (or if it is unavailable — /health still answers and the app runs degraded).
+// The previous flow waited for MongoDB before binding (up to 15s of
+// connection timeouts), which fails the Render health check and restart loops.
+server.listen(PORT, () => {
+    console.log('\n ===================================');
+    console.log(` E-Folio Server Running`);
+    console.log(` Port: ${PORT}`);
+    console.log(` Client URL: ${process.env.CLIENT_URL || 'http://localhost:5173'}`);
+    console.log(` Database: ${process.env.MONGODB_URI ? 'Atlas/Local (with fallback)' : 'Local Only'}`);
+    if (configIssues.length) {
+        console.warn('[security] configuration warnings:', configIssues.join('; '));
+    }
+    console.log(` Socket.io: Ready`);
+    console.log('=====================================\n');
+    keyRotator.start();
+    console.log(` Free LLM API key rotator started (checking every 30 min)`);
+});
+
+// connectDB() resolves to null on failure (it never throws), so connect in
+// the background and retry until the first success — after that mongoose
+// handles reconnection itself. Auto-seeds move out of the boot path and run
+// once, after the first successful connection.
+let dbConnected = false;
+const runAutoSeeds = async () => {
     // Auto-seed education & interests if empty
     try {
         const eduCount = await Education.countDocuments();
@@ -298,34 +322,39 @@ connectDB().then(async () => {
     } catch (err) {
         console.warn('Template auto-seed skipped:', err.message);
     }
+};
+const attemptDbConnection = async (attempt = 1) => {
+    if (dbConnected) return;
+    const conn = await connectDB();
+    if (!conn) {
+        console.warn(`⚠️  Database unavailable (attempt ${attempt}) — server keeps running degraded; retrying in 30s`);
+        setTimeout(() => attemptDbConnection(attempt + 1), 30000).unref();
+        return;
+    }
+    dbConnected = true;
+    console.log(`✅ Database ready (attempt ${attempt})`);
+    await runAutoSeeds();
+};
+attemptDbConnection();
 
-    server.listen(PORT, () => {
-        console.log('\n ===================================');
-        console.log(` E-Folio Server Running`);
-        console.log(` Port: ${PORT}`);
-        console.log(` Client URL: ${process.env.CLIENT_URL || 'http://localhost:5173'}`);
-        console.log(` Database: ${process.env.MONGODB_URI ? 'Atlas/Local (with fallback)' : 'Local Only'}`);
-        if (configIssues.length) {
-            console.warn('[security] configuration warnings:', configIssues.join('; '));
-        }
-        console.log(` Socket.io: Ready`);
-        keyRotator.start();
-        console.log(` Free LLM API key rotator started (checking every 30 min)`);
-        console.log('=====================================\n');
-    });
-});
-
-process.on('SIGTERM', () => {
-    console.log('Server closed');
+// Graceful shutdown: stop accepting connections, let in-flight requests
+// drain, and hard-exit before the container runtime kills the process
+// (Render allows 10s of grace, so the deadline is 8s). Node 18+ enables
+// keep-alive by default: idle sockets and socket.io clients would otherwise
+// hold server.close() open forever, so idle connections are closed
+// explicitly.
+const shutdown = (signal) => {
+    console.log(`[shutdown] ${signal} received, closing server`);
+    const forceExit = setTimeout(() => {
+        console.warn('[shutdown] forcing exit — connections did not drain in time');
+        process.exit(1);
+    }, 8000).unref();
     server.close(() => {
+        clearTimeout(forceExit);
         process.exit(0);
     });
-});
-
-process.on('SIGINT', () => {
-    console.log('Server shutting down');
-    server.close(() => {
-        process.exit(0);
-    });
-});
+    server.closeIdleConnections?.();
+};
+process.on('SIGTERM', () => shutdown('SIGTERM'));
+process.on('SIGINT', () => shutdown('SIGINT'));
 

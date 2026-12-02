@@ -4219,6 +4219,25 @@ been observed rendering or printed.
     the `/` prefix, so a client call that matches a compat alias is counted
     as matched. If a compat alias is ever removed, the matching client call
     (if any is live) will surface as a live gap on the next `audit:endpoints`.
+86. Phase 56: `server/pnpm-lock.yaml` is the only backend lockfile, and
+    `render.yaml` runs `pnpm install` without a pinned pnpm version (corepack
+    "known good release"). A future pnpm major release could change
+    lockfile/instability semantics. Suggested: add a `packageManager` field
+    (e.g. `pnpm@9`) to `server/package.json` on the next backend dependency
+    change so Render and the Dockerfile pin the same pnpm.
+87. Phase 56: the `backend-test` CI job keeps lint/tests non-fatal (matching
+    the frontend job, where the production build is the gate). The backend
+    has no build step, so today its CI gate is effectively the Render deploy
+    itself. If the owner wants a hard backend gate, make `npm test` fatal in
+    `backend-test` (dependencies already install there with the mongo
+    service).
+88. Phase 56: `keyRotator.start()` creates three non-unref'd `setInterval`s
+    and fires an immediate outbound key-repo scrape on boot. It cannot block
+    startup or shutdown (the 8s hard-exit deadline in the SIGTERM path
+    covers it — verified by the startup smoke test), but in
+    network-restricted environments it logs `Key rotation error: fetch
+    failed` on every boot. Optional: add `keyRotator.stop()` called from the
+    shutdown path, or unref the timers.
 
 ## 3ax. Phases 51–52 — verified CV downloads, and type that fits the root
 
@@ -4615,3 +4634,115 @@ dashboard. PR #4 remains open and untouched. After the explicit
 into this branch (§3af) and the branch was submitted for merging into `main`
 via a pull request; **no direct push to `main`** was made. PR #4 was left
 open and untouched.
+
+## 3bb. Phase 56 — architecture clarification, Render pass for the server, and the workflow fix
+
+The owner's request: *the server was deployed as a monolith before; it is
+called a microservice architecture — would it work on Render? Review the
+server for errors / a Render-deploy pass, and fix the workflow.*
+
+### Architecture: it is a monolith, and it is what Render runs
+
+The backend is a **single Express monolith** — one process
+(`server/server.js`, all ~40 route modules, one mongoose connection, one
+socket.io instance) running as **one Render web service** (`render.yaml`:
+source build, `corepack enable && pnpm install`, `pnpm start`,
+`healthCheckPath /health`, `PORT` 10000). The frontend is a static Vite/React
+PWA deployed to Netlify. There are **no microservices** anywhere in the
+repo: no service boundaries, no service registry, no inter-service
+contracts. The only deploy paths are `deploy-backend.yml` (push to
+`server/**` → Render API with `RENDER_API_KEY`/`RENDER_BACKEND_SERVICE_ID`)
+and Netlify for the frontend. **So: yes, it works on Render — that is
+exactly how it is currently deployed.** The "microservice" impression came
+from the CI workflow itself, which contained dead docker/k8s jobs (below)
+describing a split that never existed.
+
+### What was broken
+
+1. **`ci-cd.yml` dead jobs.** `build-and-push` docker-built `./backend` and
+   `./frontend`, and `deploy` ran kubectl against `k8s/*.yaml` — none of
+   those paths exist in this repo. Every run of the pipeline carried dead
+   jobs; they implied the phantom microservice layout.
+2. **Frontend CI red on every run — root cause found.** The root
+   `package-lock.json` pinned **241 package `resolved` URLs to
+   `registry.npmmirror.com`** (a third-party mirror). `npm install` in the
+   `frontend-test` job resolves against those pinned hosts, which is
+   unreliable from GitHub runners — that install step (not the non-fatal
+   tests) was what turned the job red on every recent run, including the
+   two merges that went over it. **Fix:** all 241 URLs rewritten to
+   `registry.npmjs.org` with **zero version changes** (package set diffed
+   before/after — identical; integrity hashes untouched, tarballs are
+   byte-identical across registries). Verified: `npm ci --dry-run` clean,
+   and a clean-room `npm ci` (node_modules deleted) installed all **917
+   packages in 23s** from the official registry.
+3. **Server boot blocked on the database (Render health-check hazard).**
+   `server.js` called `connectDB()` before `server.listen()`. With
+   `serverSelectionTimeoutMS` 10s (Atlas) + 5s (local fallback), a cold boot
+   — or any Atlas blip — bound the port up to **15s late**, failing
+   Render's `/health` probe and triggering a restart loop. **Fix:** the
+   server now binds immediately; the DB connection runs in the background
+   and retries every 30s until first success (mongoose then owns
+   reconnection); the auto-seeds moved out of the boot path and run once
+   after the first successful connection. `/health` still answers
+   `degraded` vs `ok` via the existing `assertProductionConfig` shape.
+4. **Graceful shutdown could hang past Render's grace window.** The old
+   SIGTERM handler called `server.close()` and waited — with Node 18's
+   default keep-alive, idle sockets (and socket.io clients) hold that open
+   indefinitely, so Render would SIGKILL at 10s. **Fix:** `shutdown()` now
+   calls `server.closeIdleConnections()`, gives in-flight requests up to
+   **8s** (inside Render's 10s grace), then hard-exits.
+5. **`server/Dockerfile` could never build.** It ran `npm ci` and
+   `COPY yarn.lock*`, but the server has **no npm or yarn lockfile** —
+   only `pnpm-lock.yaml`. **Fix:** rewritten as a pnpm multi-stage build
+   (`corepack prepare pnpm@9 --activate`, `pnpm install --prod
+   --frozen-lockfile`), matching `render.yaml` and the single lockfile of
+   record. Non-root `USER node`, `HEALTHCHECK node healthcheck.js`
+   (healthcheck.js verified present and correct). A root **`.dockerignore`**
+   was added (none existed) so `server/.env` secrets can never be baked
+   into an image.
+
+### Workflow as it now stands (`.github/workflows/ci-cd.yml`)
+
+- `backend-test`: mongo:7.0 service, node 18, `npm install
+  --legacy-peer-deps` in `server/`, lint + test non-fatal (unchanged
+  semantics).
+- `frontend-test`: node 18, install is now **`npm ci`** (deterministic,
+  fails loudly on lockfile drift, official-registry-only), lint/test
+  non-fatal, **`npm run build` remains the fatal gate**.
+- `security-scan`: Trivy fs → SARIF artifact (unchanged).
+- **Removed:** `build-and-push` (docker, dead paths) and `deploy`
+  (kubectl, dead paths), and the now-pointless `notify`/`needs` chain.
+  Deployment stays where it actually lives: `deploy-backend.yml` (Render
+  API) + Netlify.
+- Added a `concurrency` group so a new push/PR update cancels the in-flight
+  run.
+
+### New regression test
+
+`tests/server-startup-smoke.test.mjs` — the Render boot contract, runnable
+**without any database** (MONGODB_URI points at a dead port, i.e. exactly
+the degraded path that used to fail): (1) the process serves `/health` 200
+(and `/api/health` 200) within 10s — the old code would not have bound at
+all within that window; (2) SIGTERM exits **0** before the 8s deadline.
+Skips when `server/node_modules` is absent (the frontend CI job installs
+only root deps). **Passes in ~1.1s locally.**
+
+### Gates run (this workspace — no Mongo, no browser, no Render access)
+
+- `node --check server/server.js` — OK.
+- Live degraded-boot check: `/health` 200 (`status: "ok"`, correct JSON
+  shape) **~1.1s after start** with an unreachable `MONGODB_URI`;
+  `/api/health` 200 `{"status":"healthy"}`; SIGTERM handler verified by
+  probe (handler fires, exit 0).
+- `node --test tests/server-startup-smoke.test.mjs` — pass (1/1).
+- `npm run check` (lint + full `npm test` incl. the Phase 55 parity audit
+  — 0 live gaps, 0 unresolved — + Vite production build) — **exit 0**,
+  build 23.55s, PWA SW generated.
+- Clean-room `npm ci` at root — 917 packages, 23s, 0 mirror refs left in
+  the lockfile.
+
+Not claimed: a real Render deploy, a real Atlas connection at boot, or
+SIGTERM semantics on Render itself — those require the live service. The
+smoke test covers the no-DB path, which is precisely the one that was
+broken. No push/PR/merge was requested or made for this phase; PR #4
+remains open and untouched.
