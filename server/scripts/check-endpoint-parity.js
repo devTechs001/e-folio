@@ -171,23 +171,36 @@ function collectFrontendCalls() {
 
         let m;
         // this.request('/path', { method: 'POST', ... })
-        const requestRe = /(?:this\.)?request\(\s*['"`](\/[^'"`]+)['"`]([\s\S]{0,400}?)\)/g;
+        // The options window ends at the first `}` (the options object's own
+        // brace or a nested one) rather than the first `)`: a long body
+        // argument puts the first `)` past any fixed window, which used to
+        // drop the method and report the call as a phantom GET.
+        const requestRe = /(?:this\.)?request\(\s*['"`](\/[^'"`]+)['"`](?:,?\s*\{([\s\S]{0,600}?)\})?/g;
         while ((m = requestRe.exec(source)) !== null) {
-            const methodMatch = /method\s*:\s*['"`]([A-Za-z]+)['"`]/.exec(m[2]);
-            add(m[1], methodMatch ? methodMatch[1].toUpperCase() : 'GET');
+            const methodMatch = /method\s*:\s*['"`]([A-Za-z]+)['"`]/.exec(m[2] || '');
+            // Some files pass the full '/api/...' path to request(); the
+            // base URL already adds /api, so compare on the relative form.
+            add(m[1].replace(/^\/api\//, ''), methodMatch ? methodMatch[1].toUpperCase() : 'GET');
         }
 
         // this.get('/path') / this.post(`/path`, data)  (legacy service snippets)
+        // Older service snippets call this.get('/api/...') with the full
+        // prefix. Strip it the same way fetchRe/literalRe do, or every one of
+        // those calls is compared as '/api/api/...' and reported as a phantom
+        // 404 even though the route exists.
         const thisRe = /this\.(get|post|put|patch|delete)\(\s*['"`](\/[^'"`]+)['"`]/g;
-        while ((m = thisRe.exec(source)) !== null) add(m[2], m[1].toUpperCase());
+        while ((m = thisRe.exec(source)) !== null) add(m[2].replace(/^\/api\//, ''), m[1].toUpperCase());
 
         // axios-like helpers and fetch('/api/...', { method: 'POST' })
         const axiosRe = /\b(?:api|apiClient|axios|http|fetch)\.(get|post|put|patch|delete)\(\s*['"`](\/[^'"`]+)['"`]/g;
         while ((m = axiosRe.exec(source)) !== null) add(m[2], m[1].toUpperCase());
 
-        const fetchRe = /\b\w*[Ff]etch\(\s*['"`](\/api\/[^'"`]+)['"`]([\s\S]{0,300}?)\)/g;
+        // Same window rule as requestRe: end at the options object's first
+        // `}`, not the first `)`, so a long body argument cannot hide the
+        // method (a real POST was once reported as a phantom GET this way).
+        const fetchRe = /\b\w*[Ff]etch\(\s*['"`](\/api\/[^'"`]+)['"`](?:,?\s*\{([\s\S]{0,600}?)\})?/g;
         while ((m = fetchRe.exec(source)) !== null) {
-            const methodMatch = /method\s*:\s*['"`]([A-Za-z]+)['"`]/.exec(m[2]);
+            const methodMatch = /method\s*:\s*['"`]([A-Za-z]+)['"`]/.exec(m[2] || '');
             add(m[1].replace(/^\/api/, ''), methodMatch ? methodMatch[1].toUpperCase() : 'GET');
         }
 
