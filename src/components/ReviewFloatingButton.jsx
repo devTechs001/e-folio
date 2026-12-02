@@ -180,7 +180,7 @@ const ReviewFloatingButton = () => {
                             {/* Header */}
                             <div className="flex justify-between items-center mb-6">
                                 <h2 
-                                    className="text-2xl md:text-3xl font-bold m-0 font-['Orbitron']"
+                                    className="text-2xl md:text-3xl font-bold m-0"
                                     style={{ color: theme.text || '#ededed' }}
                                 >
                                     Leave a Review

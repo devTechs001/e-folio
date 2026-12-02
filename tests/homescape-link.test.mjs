@@ -13,7 +13,7 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const read = rel => fs.readFileSync(path.join(root, rel), 'utf8');
 const json = rel => JSON.parse(read(rel));
 
-const HOMESCAPE = 'https://homescape-pro.netlify.app/';
+const HOMESCAPE = 'https://home-scape-platform.netlify.app/';
 const CELLARKEEP = 'https://liqourstor.netlify.app/client';
 const NEX_STORE = 'https://nex-store-pro.netlify.app/';
 const OMNIBIZ = 'https://bizsolutionz.netlify.app/';
@@ -39,7 +39,8 @@ check('the supplied URL is stored verbatim, once, as a second entry', () => {
     assert.equal(data.projects[0].slug, 'cellarkeep-client-portal');
     assert.equal(data.projects[1].slug, 'homescape-property-marketplace');
     assert.equal(data.projects[1].url, HOMESCAPE);
-    assert.equal((read('src/data/projectShowcase.json').match(/homescape-pro\.netlify\.app\//g) || []).length, 1);
+    // Phase 49 — the original subdomain is dead; the record must not reference it.
+    assert.doesNotMatch(read('src/data/projectShowcase.json'), /homescape-pro\.netlify\.app/);
     assert.equal(new Set(data.projects.map(p => p.slug)).size, data.projects.length);
     assert.equal(new Set(data.projects.map(p => p.url)).size, data.projects.length);
 });
@@ -93,7 +94,14 @@ check('the shared JSON is the single source of truth for the new URL', () => {
         }
     };
     for (const dir of ['src', 'server']) walk(path.join(root, dir));
-    assert.deepEqual(hits, ['src/data/projectShowcase.json']);
+    // Phase 49 — this URL was already the one the Projects grid used for the
+    // real-estate project, so the showcase record now points at it too. The
+    // invariant that matters is that no stale duplicate of the dead subdomain
+    // survives anywhere.
+    assert.ok(hits.includes('src/data/projectShowcase.json'), 'the showcase must use the live URL');
+    for (const hit of hits) {
+        assert.doesNotMatch(read(hit), /homescape-pro\.netlify\.app/, `${hit} still links to the dead domain`);
+    }
 });
 
 /* -------------------------------- rendering -------------------------------- */

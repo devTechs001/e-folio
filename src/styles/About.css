@@ -372,6 +372,39 @@
 .about-image-container {
   position: relative;
   z-index: 1;
+  /* Phase 52 — give the rings, glow and particles room to breathe.
+     Without this the container hugs the photo and the outer decorations get
+     clipped by the column edge. */
+  display: flex;
+  justify-content: center;
+  padding: clamp(0.5rem, 1.5vw, 1.25rem);
+}
+
+/* The portrait stage. One fluid size instead of three hard-coded steps.
+   1rem = 10px in this project (html font-size: 62.5%), so 26rem/46rem are
+   260px/460px: ~450px in the wide column, capped at 460px so it cannot
+   outgrow the text beside it. Previously 288/320/384px. */
+.about-image-stage {
+  position: relative;
+  width: clamp(26rem, 44vw, 46rem);
+  height: clamp(26rem, 44vw, 46rem);
+  flex: 0 0 auto;
+}
+
+/* Below the two-column breakpoint the portrait is stacked, so cap it against
+   the viewport instead of the column. */
+@media (max-width: 1023px) {
+  .about-image-stage {
+    width: clamp(24rem, 62vw, 34rem);
+    height: clamp(24rem, 62vw, 34rem);
+  }
+}
+
+@media (max-width: 480px) {
+  .about-image-stage {
+    width: clamp(22rem, 74vw, 28rem);
+    height: clamp(22rem, 74vw, 28rem);
+  }
 }
 
 .image-decoration {
@@ -524,25 +557,45 @@
   border-radius: 50%;
   border: 3px solid var(--mainColor);
   overflow: hidden;
-  box-shadow: 0 0 50px rgba(14, 239, 239, 0.3);
+  /* Phase 52 — a lit rim plus a drop shadow, so the portrait sits in the page
+     instead of floating on it. The inset ring is what reads as depth. */
+  box-shadow:
+    0 0 50px rgba(14, 239, 239, 0.3),
+    0 24px 60px -12px rgba(0, 0, 0, 0.55),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.12),
+    inset 0 0 40px rgba(0, 0, 0, 0.35);
   z-index: 2;
-  transition: all 0.5s cubic-bezier(0.4, 0, 0.2, 1);
+  transition: transform 0.5s cubic-bezier(0.4, 0, 0.2, 1),
+              box-shadow 0.5s cubic-bezier(0.4, 0, 0.2, 1),
+              border-color 0.5s cubic-bezier(0.4, 0, 0.2, 1);
+  /* Rotation happens on the stage; the mask keeps the photo crisp. */
+  will-change: transform;
 }
 
 .image-wrapper:hover {
-  transform: scale(1.05);
-  box-shadow: 0 0 80px rgba(14, 239, 239, 0.6), 0 0 120px rgba(139, 92, 246, 0.4);
-  border-color: rgba(14, 239, 239, 0.8);
+  transform: scale(1.03);
+  box-shadow:
+    0 0 80px rgba(14, 239, 239, 0.55),
+    0 28px 70px -12px rgba(0, 0, 0, 0.6),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.2),
+    inset 0 0 40px rgba(0, 0, 0, 0.3);
+  border-color: rgba(14, 239, 239, 0.85);
 }
 
 .image-wrapper img {
-  transition: all 0.8s cubic-bezier(0.4, 0, 0.2, 1);
-  filter: brightness(1.1) contrast(1.05);
+  /* Phase 52 — the old grade washed the portrait out (brightness 1.1 on an
+     already-lit photo). A touch more contrast and a little saturation holds
+     the face on a dark page; the scale transition stays under 1.08 so a
+     portrait never visibly softens when the cursor lands on it. */
+  transition: transform 0.8s cubic-bezier(0.4, 0, 0.2, 1),
+              filter 0.8s cubic-bezier(0.4, 0, 0.2, 1);
+  filter: brightness(1.02) contrast(1.08) saturate(1.05);
+  backface-visibility: hidden;
 }
 
 .image-wrapper:hover img {
-  transform: scale(1.1);
-  filter: brightness(1.2) contrast(1.1) saturate(1.2);
+  transform: scale(1.06);
+  filter: brightness(1.06) contrast(1.12) saturate(1.15);
 }
 
 /* Particle Effects Around Image */

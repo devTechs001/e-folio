@@ -114,6 +114,26 @@ const userSchema = new mongoose.Schema({
         type: Boolean,
         default: false
     },
+
+    // Phase 51 — account-level CV verification, granted by the owner.
+    //
+    // This is deliberately NOT emailVerified: confirming an address says nothing
+    // about whether a person may export a CV. It gates downloads only, never
+    // viewing, and it is stored on the account because the owner verifies the
+    // person rather than each document.
+    cvVerified: {
+        type: Boolean,
+        default: false
+    },
+    cvVerifiedAt: {
+        type: Date,
+        default: null
+    },
+    cvVerifiedBy: {
+        type: require('mongoose').Schema.Types.ObjectId,
+        ref: 'User',
+        default: null
+    },
     phoneVerified: {
         type: Boolean,
         default: false

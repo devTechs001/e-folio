@@ -3692,6 +3692,155 @@ and the compiled CSS carries the new values.
 
 ---
 
+## 3av. Phase 49 — one typeface, a new showcase entry, and scroll performance
+
+Owner request: *"use the index.css fonts, add https://aura-keyz.netlify.app/showcase
+to project, projects loading state (prevent the lagging, make smooth), loading of
+testimonials while scrolling"*, plus the HomeScape link replacement carried over
+from the previous turn.
+
+### 1. The site is one typeface
+
+`index.css` has always defined Poppins as the base family. Three chrome
+overrides (`Header.css`, `Footer.css`, `LandingPage.css`) and the CV component
+asked for Orbitron, and a Tailwind class in `ReviewFloatingButton` asked for it
+too — a family that was rendering against a set of weights that no longer
+matched. All of them now inherit Poppins.
+
+Worth recording what was *not* changed. Orbitron was removed from the font
+request, but **Inter and Montserrat were kept** after an initial removal proved
+wrong: they are not chrome. They are options in the CV and portfolio font
+pickers, and `ThemeContext` writes `fontBody` onto the body for some themes, so
+dropping them would have silently degraded a working feature to a system
+fallback. A check now guards both directions.
+
+`fontHeading` in the theme presets was dead configuration — nothing read it — and
+is now the site typeface rather than an unloaded one.
+
+### 2. AuraStudio 3D added to the showcase
+
+Fetched and verified before writing anything. The record is appended as the
+fourth entry with the live URL, a five-item feature list drawn from the page, and
+`verifiedAt: 2026-11-03`. No metrics, install counts or user numbers are claimed.
+
+### 3. Projects loading no longer blanks the page
+
+Two separate causes, both fixed:
+
+- The page returned a **full-screen spinner** in place of the entire page until
+  the fetch settled. It now always renders its shell and shows skeleton cards
+  laid out on the real grid template, so nothing jumps when the data lands.
+- The fetch itself was the delay. The bundled catalogue is already in memory, so
+  it is now **painted immediately** and then reconciled with the live response.
+  It is labelled as the saved copy, never as live data.
+
+The skeleton sweep stops for `prefers-reduced-motion`.
+
+### 4. Testimonials stop working while you scroll
+
+Three real costs, none of them about the number of records:
+
+- The 30-second poll and every socket broadcast called `setItems` with a fresh
+  array of freshly mapped objects, so **every card re-rendered even when nothing
+  had changed**. A signature comparison now keeps the previous array identity
+  when the feed is unchanged, and React skips the list entirely.
+- The hero panel carried a `backdrop-filter` over an already-opaque gradient: no
+  visual gain, and a persistent re-composite on every scroll frame. Removed.
+- Offscreen cards now use `content-visibility: auto` with a reserved intrinsic
+  size, so the browser skips layout and paint for rows you cannot see. The modal
+  backdrop keeps its blur but is promoted up front so opening it does not
+  re-layer the page.
+
+No scroll listener was added — scrolling deliberately stays free of JS work.
+
+### 5. HomeScape link
+
+`homescape-pro.netlify.app` is dead (verified twice). The showcase record now
+points at `home-scape-platform.netlify.app`, which was already the URL the
+Projects grid used for the same product.
+
+### Verification
+
+`tests/fonts-loading.test.mjs` — **18 checks**, wired as `test:fonts-loading`.
+Six count-pinned suites and five URL-pinned suites were updated; two
+"appears exactly once" assertions were inverted to "must never appear", which is
+the invariant that actually matters now.
+
+`npm test` — **608 checks, 0 failures**. `npm run check` — exit 0, **0 security
+findings**, 679 warnings, build 18.79s. `/`, `/projects`, `/testimonials`,
+`/about` all serve 200.
+
+Not verified: there is no browser driver in this environment, so the skeleton,
+the scroll smoothness and the reduced-motion path are covered by static and
+contract checks only — none has been observed rendering.
+
+---
+
+## 3aw. Phase 50 — the CV system and the hero call-to-action
+
+Owner request: *"the build your CV system, button (rounding), functionality"*, and
+then the correction *"the button on the hero section not about page"*.
+
+### The correction, recorded
+
+"Build Your CV" is a hero call-to-action on the landing page (`LandingPage.jsx`),
+not anything in the About section. The first pass read it as the CV page itself.
+The work below covers both halves: the hero button as the owner meant it, and the
+CV flow it leads to.
+
+### 1. The PDF button exported the wrong document
+
+`/cv` — where "Build Your CV" lands — offered "Download as PDF" as an `<a download>`
+pointing at a **bundled static `public/CV2.pdf`**. A visitor who had edited their
+CV got a document unrelated to the one on screen. It now prints the rendered CV
+through the browser's own PDF pipeline, which reuses the `@media print` rules
+already written for `.cv-content` and therefore stays a vector document rather
+than a screenshot.
+
+The print sheet was also not isolated. The CV can render inside a page with a
+site header, footer and floating controls, so printing would have included them.
+`body > *` is now hidden and only `.cv-container` is made visible again, with an
+explicit `@page` margin.
+
+The static `CV2.pdf` is deliberately kept — the footer's Resume link still uses it.
+
+### 2. Two functional defects
+
+- **The page could claim to be showing saved data when it was showing the
+  bundled sample.** `source` was only cleared to `'sample'` at the end of the
+  fallback chain, so any exit before that left it reading `'dashboard'` while the
+  content had already reset to the sample CV. The visitor lost the notice
+  explaining that what they were reading was not their own document.
+- **A failed image export was swallowed** into `console.error` on a public page.
+  It now reports through the same inline banner as any other failure, with
+  `role="alert"` so it is announced.
+
+### 3. The hero buttons
+
+The three CTAs are pill-shaped now: `border-radius: calc(min-height / 2)` on each
+variant, so the taller primary card gets its own matching radius rather than
+inheriting a mismatched one, and the phone breakpoint follows its shorter cards.
+The icon chips became circles so they sit concentrically inside the pill.
+
+Kept deliberately: the existing focus ring, the `prefers-reduced-motion` opt-out,
+the three destinations and their order.
+
+One thing that was **not** changed, because it is not broken: the CV's own action
+row already sits in normal flow, so its buttons are not hidden at any breakpoint.
+
+### Verification
+
+`tests/cv-export-hero.test.mjs` — **11 checks**, wired as `test:cv-export-hero`.
+
+`npm test` — **619 checks, 0 failures**. `npm run check` — exit 0, **0 security
+findings**, 680 warnings, build 22.23s. `/`, `/cv` and `/about` all serve 200.
+
+Not verified: no browser here. `window.print()` output, the print sheet's
+isolation and the pill geometry are covered by contract checks only — none has
+been observed rendering or printed.
+
+---
+
 ## 4. Residual risk & prioritised backlog
 
 1. **Rotate all exposed credentials** and decide on a history purge (approval
@@ -3993,6 +4142,302 @@ and the compiled CSS carries the new values.
 69. Phase 48 follow-up: the 6.4rem name at 1280px+ has not been eyeballed in a
     browser. If it crowds the availability pill or the typed line, reduce the
     top step only — the test pins all five values, so change them together.
+70. Phase 49 follow-up: **seed the new showcase record** — `npm run
+    seed:showcase`. It reaches the render from the bundled JSON immediately, but
+    the database copy needs the seeder run, and there is no database here.
+71. Phase 49 follow-up: confirm `content-visibility: auto` on testimonial cards
+    in a real browser. It can affect in-page find and scroll anchoring in some
+    engines; if a card fails to appear on load, the reserved `320px` is the value
+    to adjust.
+72. Phase 49 follow-up: measure. The three testimonial changes each target a
+    distinct cost, but no profiling was possible here. If scrolling is still
+    heavy, the next suspects are the card box-shadows and the avatar images, not
+    the list itself.
+73. Phase 50 follow-up: print the CV to PDF in a real browser and check the
+    sheet. `visibility: hidden` on `body > *` is the standard trick, but a
+    stacking context in the app shell can defeat it; if the page comes out blank
+    or double-height, that is where to look.
+74. Phase 50 follow-up: `window.print()` opens the browser's dialog where the
+    visitor chooses "Save as PDF". If the owner wants a one-click file with no
+    dialog, that needs a PDF library, which is a dependency decision.
+75. Phase 51 follow-up: exercise the download gate end to end against a real
+    database — verify an account as the owner, confirm a 200 export, revoke,
+    confirm a 403. Nothing in this sandbox can run that.
+76. Phase 51 follow-up: the `settingsChanged` refresh was written against the
+    existing broadcast, not against a CV-specific event. If the CV editor does
+    not emit it after a save, the preview will not update until reload — that is
+    the first thing to check in a browser.
+77. Phase 52 follow-up: confirm the landing page at 360px, 768px and 1440px in a
+    real viewport. The arithmetic is checked in px, but no rendered page has
+    been seen; the likely trouble spots are the hero headline's line count and
+    the portrait against the text column at exactly 1024px.
+78. Phase 53 follow-up: hover the grid card overlay in a real browser at
+    ~375/768/1440px and confirm the full description reads cleanly, a 9-item
+    stack wraps well, and the content scrolls inside the card with the action
+    row pinned at the bottom. The scroll container is new; its feel cannot be
+    asserted from source.
+79. Phase 53 follow-up: on touch devices the overlay is still hover-gated, as
+    before (tapping the card opens ProjectModal, which already shows the full
+    info). If the owner wants the overlay itself openable on a phone, that is a
+    deliberate behaviour change, not a content one.
+80. Phase 54 follow-up: exercise `POST /api/projects/fetch-from-url` against a
+    real deployed site in a browser (paste a Netlify URL into the dashboard's
+    add-project modal). The parser and the fetch pipeline are tested against a
+    fixture and a local server, but a real cross-origin site — slow responses,
+    bot challenges, image CDNs — has not been hit. If a live site is refused,
+    the 8s timeout / 2MB cap in `siteFetcher.service.js` are the two knobs.
+81. Phase 54 follow-up: the tech-stack detector is a signature scan (generator
+    meta + known asset/class fingerprints). Frameworks that leave no server-
+    rendered fingerprint (a plain Create-React-App bundle, a pure CSS page)
+    return nothing — the owner then types the stack by hand. That is
+    deliberate: the system reports what the page carries and never guesses.
+82. Phase 54 follow-up: DNS-rebind window. `assertSafeUrl` resolves the
+    hostname and checks every result, then fetches; a hostile domain could in
+    principle re-resolve between the check and the request. For this
+    owner-only, rate-limited, portfolio-scoped endpoint that residual risk is
+    accepted; a pinned-connection fetch (resolve once, dial the resolved IP
+    with a matching Host) would close it if this endpoint is ever exposed
+    beyond the owner.
+
+## 3ax. Phases 51–52 — verified CV downloads, and type that fits the root
+
+Two owner requests are recorded here: *"the cv builder links with the build your
+cv button for getting cv in real time and downloading for verified user by the
+owner/admin"*, and then *"increase the fonts a lil"* with the detail *"landing
+page, also the about image (need some proper enhancements) size as well, welcome
+to my portfolio tag is too large on mobile"*.
+
+### Phase 51 — who may download a CV
+
+The scope was settled with the owner before any code: verification is **per
+account**, it gates **download only**, and **only the owner** grants it. Viewing
+stays public, because a view gate is defeated by a screenshot.
+
+- **Account-level flag.** `User` gained `cvVerified` (Boolean, default false),
+  `cvVerifiedAt` and `cvVerifiedBy` (who granted it). Deliberately on the user,
+  not on `CurriculumVitae`: the owner verifies a person, not each revision.
+- **Owner-only grant.** `PATCH /api/admin/users/:id/cv-verification` sits behind
+  the same router-wide `auth` + `isOwner` as every other admin route. `isOwner`
+  is literal owner-only in this project (Phase 41), so an **admin does not
+  pass** — that was confirmed as intended and no `isOwnerOrAdmin` guard was
+  introduced. An owner cannot verify their own account (400).
+- **The endpoint is the boundary.** A disabled button is cosmetic, so
+  `exportCV` itself now answers **403** with an explanation for an unverified
+  account. The client rule (`src/utils/cvAccess.js`) and the server rule are the
+  same sentence in both places, pinned by a test that reads both.
+- **One rule, four consumers.** `canDownloadCv` is shared by both download
+  buttons and the explanation banner. Both actions are gated; the document
+  itself always renders.
+- **Real-time without a new socket namespace.** The CV page listens for the
+  existing `settingsChanged` broadcast and refetches (debounced 400 ms), so an
+  edit saved in another tab appears without a reload. No CV-specific socket
+  namespace was invented.
+
+**Fixed in passing:** `CurriculumVitae` declared `userId` both with
+`unique: true` and via `schema.index({ userId: 1 })`, which made Mongoose warn
+about a duplicate index on every boot. The explicit index is gone; the unique
+index is the stronger guarantee and one CV per user is the invariant the
+controller already assumes.
+
+### Phase 52 — the fonts, and two roots that had to be respected
+
+The request was small ("a lil") but the codebase has two traps that make a naive
+change destructive. Both are now pinned by tests:
+
+1. **`html { font-size: 62.5% }`** (`index.css:28`), so **1rem = 10px**, not
+   16px. A value copied from a 16px-root project (`1.16rem`) would have
+   *shrunk* the landing page to 11.6px. Caught before commit.
+2. **`:root` already raises the base with the viewport** — 1.6rem (16px),
+   1.8rem from 640px, 2.0rem from 1024px. `LandingPage.css` is imported later
+   and wins on equal specificity, so a single flat override would have silently
+   **shrunk** desktop from 20px to that value. The override repeats the whole
+   ladder instead.
+
+The result is a scoped bump on `.landing-page` only — 16→17.6px, 18→19.8px,
+20→21.6px — with narrow phones (≤400px) held near the original at 16.8px so
+paragraphs do not reflow into a wall. Nothing outside the landing page moved:
+the dashboards, the editor and the CV keep their size.
+
+**The mobile welcome tag was genuinely broken, not merely large.** The old clamp
+was `1.75rem / 8.2vw / 2.3rem`; because 8.2vw passes the ceiling from ~280px up,
+the phrase rendered at a **flat 23px on every phone width** — it never scaled.
+It now reads 18px at 320px and 21.8px at 420px. Desktop (37px) is untouched.
+
+**The About portrait** was 288/320/384px at three breakpoints. It is now one
+fluid stage — ~450–460px in the wide column, 340px on a tablet, ~277px on a
+375px phone — with a corrected grade (the old `brightness(1.1)` washed an
+already-lit photo out) and hover zoom reduced from 1.1 to 1.06 so the portrait
+never visibly softens. Alt text, lazy loading and the dot controls are unchanged.
+
+### Verification, and what is not verified
+
+`npm test` → **647 checks, exit 0**. `npm run check` → exit 0, **security audit
+HIGH 0 / MEDIUM 0 / LOW 0**, 681 warnings (pre-existing), build 18.48s. `/`,
+`/about` and `/cv` all return **200**, and the new values are confirmed present
+in the CSS the dev server actually serves.
+
+**Not verified:** no browser and no database exist in this environment, so the
+download gate has never been observed refusing or allowing a real request, the
+owner toggle has never been clicked, the `settingsChanged` refresh has never
+fired in a page, and none of the new sizes have been seen rendered. They are
+asserted from source and from computed values only. No push, PR or merge was
+requested or made for these phases.
+
+---
+
+## 3ay. Phase 53 — the projects-grid card overlay carries the real info
+
+Owner direction: *"on the projects grid (the cards overlays should have the
+projects real info (tech stack, descriptions, well defined)"*.
+
+**Scope note:** this phase deliberately edits the card interface that was
+previously held frozen, on the owner's explicit instruction. The change is
+confined to the grid card's hover overlay ("quick view") — the `quick-view`
+block of `src/pages/ProjectCard.jsx` and its CSS section in
+`src/styles/ProjectCard.css`. The always-visible card body, the list view, the
+`.projects-grid` layout modes, and the separate `src/components/ProjectCard.jsx`
+are untouched.
+
+### What was found
+
+The grid data is already complete: all 16 snapshot projects carry a 75–120
+character `description`, a 235–351 character `fullDescription`, and a 4–9
+technology stack. The overlay was not starved — it was **clipped**:
+
+- the description rendered at **3 lines max** (`-webkit-line-clamp: 3`);
+- the tech stack rendered the **first 4 badges plus a "+N"**, inside a
+  **50px-tall box with a hidden scrollbar** — for the 8–9 stack projects the
+  tail of the stack was effectively invisible.
+
+### The change
+
+1. **Real description** — the overlay now shows `fullDescription ||
+   description`: the project's complete copy, unclamped.
+2. **Real tech stack** — every technology renders, wrapping naturally; no
+   `slice`, no `+N` badge, no hidden scroll region.
+3. **Well defined** — two small uppercase brand-coloured section labels,
+   **About** and **Tech Stack**, so the overlay reads title → About → Tech
+   Stack → stats → actions instead of one unlabelled stack of blocks.
+4. **Overflow behaviour** — the image area is a fixed 16/10 aspect, so a 9-item
+   project's full content does not always fit. The overlay content now scrolls
+   as a whole (thin brand scrollbar, `overscroll-behavior: contain`) with the
+   action row pinned at the bottom; short projects still sit bottom-aligned as
+   before.
+5. **Mobile** (≤480px) — overlay padding 2rem → 1.25rem and description
+   0.95rem → 0.88rem so more real info fits before the scroll kicks in.
+
+### Verification
+
+`tests/project-card-overlay.test.mjs` (9 checks, wired into `npm test` as
+`test:project-card-overlay`): the overlay uses `fullDescription || description`
+without a clamp, renders the full stack with no slice/+N, carries both section
+labels, the CSS no longer clamps or hidden-scrolls, the content is a proper
+scroll container, and the card body and list view are verifiably unchanged.
+
+`npm test` → **exit 0** (647 prior + 9 new). `npm run check` → **exit 0**,
+security audit **HIGH 0 / MEDIUM 0 / LOW 0**, build 18.99s. `/`, `/projects`
+and `/about` all **200**; Vite compiles the edited card without error and serves
+the new CSS.
+
+**Not verified:** no browser — the overlay has never been hovered, so its scroll
+feel, the 9-item wrap, and the pinned action row on the narrowest cards are
+unobserved. On touch devices the overlay remains hover-gated as before; tapping
+a card opens ProjectModal, which already shows the full info (backlog 79).
+
+---
+
+## 3az. Phase 54 — the add-project modal fetches a live site's real details
+
+Owner direction: *"the add project modal from the dashboard should have a url
+system to fetch the project site details, images and any other info as it is in
+the schemas to auto publish on the projects pages, merge push"*.
+
+### How it fits the existing publish path
+
+The dashboard's **Create New Project** modal (`ProjectFormModal`, used only by
+the create flow) already saved straight to the public page: `handleAddProject`
+→ `ApiService.createProject` → `POST /api/projects` (owner-only) → the socket
+`project_changed` event, `publishProjectsChanged()`, and a
+`POST /public/projects/refresh` cache refresh. The model defaults
+`visibility: 'public'`, so a created project **is** the published project.
+What was missing was the *URL system* — pasting the deployed site and having
+its real details land in the form. That is what this phase adds; the publish
+chain itself is untouched (a test pins that it still runs).
+
+### What was built
+
+**Server — `server/services/siteFetcher.service.js`** (new). The owner pastes
+the site's URL; the server fetches it (a browser cannot, cross-origin) and
+returns a `preview` in the Project schema shape:
+
+- `title` — `og:title` → `twitter:title` → `<h1>` → `<title>`, cleaned of the
+  "— tagline | domain" suffix; under 3 characters is treated as noise, not a
+  name.
+- `description` — `og:description` → meta `description` (capped at the schema's
+  2000).
+- `fullDescription` — the first substantial paragraph (40+ chars) in
+  `<main>`/`<article>`, so the public card can carry the longer copy.
+- `images` — `og:image`/`twitter:image` first (the canonical poster), then the
+  page's own `<img>`s; relative URLs resolved to absolute, `data:` and
+  pixel/spacer images dropped, capped at 3. These map onto `images[]`, and the
+  public controller's `thumbnail || images[0].url` rule makes the first one the
+  card poster.
+- `technologies` — `<meta name="generator">` plus a signature scan of
+  server-rendered fingerprints (Next.js, React, Nuxt, Vue, Svelte, Angular,
+  Astro, Vite, Three.js, Gatsby, WordPress, Shopify, Framer, Webflow,
+  Tailwind, Socket.io) and the host (Netlify/Vercel/GitHub Pages). Cap 8.
+- `links` — `live` = final URL after redirects; `netlify` set only for
+  `*.netlify.app` hosts.
+
+**Safety** (the URL is user input). `assertSafeUrl` allows http/https only,
+rejects `localhost`, and resolves the hostname requiring **every** DNS result to
+be a public address — loopback, RFC1918, link-local (incl. the
+`169.254.169.254` cloud-metadata address), multicast, NAT64 and reserved ranges
+are all blocked, and the **final** URL after redirects is re-validated so a
+public host can't bounce the server at an internal one. The fetch is bounded:
+8s timeout, 2MB body cap (refused, not truncated), a descriptive user-agent.
+
+**Route** — `POST /api/projects/fetch-from-url`, owner-only (mirrors
+`POST /`), rate-limited (10/window), declared before the `/:id` routes.
+**Controller** — validates the body, returns `{ sourceUrl, preview }`, and
+refuses (400) when the page carries no readable title/description/tech rather
+than handing the form an empty preview.
+
+**Dashboard — `ProjectFormModal`** gains an **optional `allowUrlFetch` prop**
+(documented; off by default, passed only by the create modal, not the edit
+modal). A "Fetch details from the live site URL" block sits above the form:
+input + Fetch button + status line. On success it **prefills only empty
+fields** (title, description, fullDescription, technologies, images, live /
+netlify links) — never overwrites what the owner typed — and reports exactly
+which fields it filled. Fetching **never publishes**: only the existing Save
+creates the project. `resetForm`/initial state now carry the schema's
+`netlify` link key so a fetched Netlify URL survives a reset.
+
+### Verification
+
+`tests/project-url-import.test.mjs` (19 checks, wired in as
+`test:project-url-import`) — real, not just static: the parser runs against a
+fixture (title cleaning, og-over-meta precedence, relative→absolute image
+resolution, tech detection, link mapping, and a bare-page "invents nothing"
+case); `assertSafeUrl`/`isPrivateAddress` reject loopback, private,
+link-local, metadata, IPv6 and non-http targets; and the **fetch/reader/parse
+pipeline runs against a local HTTP server**, including the 2MB cap refusal and
+the production caller's loopback block (via a test-only
+`skipSafetyCheck` that the production call path never sets). Static checks pin
+the route's owner/rate-limit/ordering, the controller's validation, the
+bounds, the create-only opt-in, the empty-fields-only prefill, and that
+fetching never calls `createProject`/`onSave`.
+
+`npm test` → **exit 0** (prior 656 + 19 new). `npm run check` → **exit 0**,
+security audit **HIGH 0 / MEDIUM 0 / LOW 0**, build 18.87s. `/` and `/projects`
+return **200**; Vite compiles the edited dashboard component without error.
+
+**Not verified:** no browser and no real external site — the flow has not been
+run against a live cross-origin deployment (bot challenges, slow CDNs, image
+CDNs), the prefill has not been clicked, and a saved project has not been seen
+on the public page here. The DNS-rebind window between resolve and fetch is
+accepted for this owner-only, rate-limited endpoint (backlog 82). The owner
+explicitly requested **merge + push** for this phase.
 
 ---
 

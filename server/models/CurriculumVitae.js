@@ -119,6 +119,12 @@ const curriculumVitaeSchema = new mongoose.Schema({
   timestamps: true
 });
 
-curriculumVitaeSchema.index({ userId: 1 });
+// Phase 51 — removed a duplicate index.
+//
+// `userId` already declares `unique: true`, which creates the index; adding
+// `schema.index({ userId: 1 })` on top of it made Mongoose warn about a
+// duplicate on every boot. The unique index is the stronger guarantee anyway:
+// one CV per user is the invariant both the controller and the editor assume.
+// No other index was removed.
 
 module.exports = mongoose.model('CurriculumVitae', curriculumVitaeSchema);

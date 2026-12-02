@@ -2,9 +2,11 @@ import React, { useEffect, useRef, useState } from 'react';
 import html2canvas from 'html2canvas';
 import {
   User, Mail, Phone, MapPin, Github, Linkedin, Globe,
-  Download, File
+  Download, File, Lock, RefreshCw
 } from 'lucide-react';
 import api from '../services/api.service';
+import { useAuth } from '../contexts/AuthContext';
+import { canDownloadCv, cvDownloadBlockedReason } from '../utils/cvAccess';
 import '../styles/CVComponent.css';
 
 const DEFAULT_CV = {
@@ -88,7 +90,15 @@ const asArray = (value) => Array.isArray(value) ? value : [];
 
 const CVComponent = () => {
   const cvRef = useRef(null);
+  const { user } = useAuth();
+  // Phase 51 — account-level verification gates downloads only.
+  const mayDownload = canDownloadCv(user);
+  const blockedReason = cvDownloadBlockedReason(user);
+  const [refreshing, setRefreshing] = useState(false);
+  const [refreshNonce, setRefreshNonce] = useState(0);
+  const refreshTimer = useRef(null);
   const [isGenerating, setIsGenerating] = useState(false);
+  const [actionError, setActionError] = useState('');
   const [loading, setLoading] = useState(true);
   const [source, setSource] = useState(null);
   const [cv, setCv] = useState(DEFAULT_CV);
@@ -154,6 +164,10 @@ const CVComponent = () => {
           setSource('dashboard');
           return;
         }
+        // Phase 50 — `getCV()` resolves rather than throws for an anonymous
+        // visitor, so this used to fall through leaving the source stale. The
+        // public copy is the next real option; the bundled sample is the last.
+        setSource('sample');
         const profile = await api.getOwnerPublicProfile();
         if (cancelled) return;
         const username = profile && profile.success && profile.profile ? profile.profile.username : null;
@@ -179,9 +193,53 @@ const CVComponent = () => {
 
     startFetch();
     return () => { cancelled = true; };
+  }, [refreshNonce]);
+
+  /**
+   * Phase 51 — keep the preview current.
+   *
+   * The CV is edited in the dashboard, often in another tab. Rather than a
+   * socket namespace that does not exist for CVs, this listens for the same
+   * `settingsChanged` broadcast the rest of the app already uses and refetches
+   * quietly, so the document on screen is the saved one without a reload.
+   */
+  useEffect(() => {
+    const onChanged = () => {
+      setRefreshing(true);
+      // A short settle keeps a burst of saves from firing several fetches.
+      window.clearTimeout(refreshTimer.current);
+      refreshTimer.current = window.setTimeout(() => {
+        setRefreshNonce(n => n + 1);
+        setRefreshing(false);
+      }, 400);
+    };
+    window.addEventListener('settingsChanged', onChanged);
+    return () => {
+      window.removeEventListener('settingsChanged', onChanged);
+      window.clearTimeout(refreshTimer.current);
+    };
   }, []);
 
   const { personalInfo, experience, education, skills, projects, achievements } = cv;
+
+  /**
+   * Phase 50 — export the CV that is actually on screen.
+   *
+   * This button used to download a bundled static `CV2.pdf`, so a visitor who had
+   * edited their CV got a stranger's document — or, once the file drifts, nothing
+   * at all. It now prints the rendered CV through the browser's own PDF pipeline,
+   * which reuses the `@media print` rules already defined for `.cv-content` and
+   * therefore stays a vector PDF rather than a screenshot.
+   */
+  const downloadAsPdf = () => {
+    if (typeof window === 'undefined' || typeof window.print !== 'function') {
+      setActionError('This browser cannot open the print dialog. Use “Download as Image” instead.');
+      return;
+    }
+    setActionError('');
+    // Let the button leave its pressed state before the modal print sheet opens.
+    window.setTimeout(() => window.print(), 60);
+  };
 
   const downloadAsImage = async () => {
     setIsGenerating(true);
@@ -203,7 +261,9 @@ const CVComponent = () => {
       link.href = canvas.toDataURL('image/png');
       link.click();
     } catch (err) {
-      console.error('CV image error:', err);
+      // A visitor on a public page must be told it failed rather than left with
+      // a button that appears to do nothing.
+      setActionError('The image could not be generated. Try “Print / Save as PDF” instead.');
     } finally {
       setIsGenerating(false);
     }
@@ -225,16 +285,39 @@ const CVComponent = () => {
         {source === 'sample' && !loading && (
           <div className="cv-hint">No saved CV found yet — showing a sample. Edit it from the dashboard to make it yours.</div>
         )}
-        <button onClick={downloadAsImage} disabled={isGenerating} className="download-btn">
+        {actionError && (
+          <div className="cv-hint cv-hint--error" role="alert">{actionError}</div>
+        )}
+        <button
+          onClick={downloadAsImage}
+          disabled={isGenerating || !mayDownload}
+          className="download-btn"
+          title={mayDownload ? 'Download this CV as a PNG image' : blockedReason}
+        >
           {isGenerating ? (
             <><div className="spinner" /> Generating...</>
           ) : (
             <><Download size={20} /> Download as Image</>
           )}
         </button>
-        <a href={`${import.meta.env.BASE_URL}CV2.pdf`} download className="download-btn pdf-btn">
-          <File size={20} /> Download as PDF
-        </a>
+        <button
+          onClick={downloadAsPdf}
+          disabled={!mayDownload}
+          className="download-btn pdf-btn"
+          title={mayDownload ? 'Print or save this CV as a PDF' : blockedReason}
+        >
+          <File size={20} /> Print / Save as PDF
+        </button>
+        {!mayDownload && (
+          <p className="cv-locked" role="status">
+            <Lock size={14} /> {blockedReason}
+          </p>
+        )}
+        {refreshing && (
+          <p className="cv-live" role="status">
+            <RefreshCw size={14} /> Updating from your saved CV…
+          </p>
+        )}
       </div>
 
       <div ref={cvRef} className="cv-content">

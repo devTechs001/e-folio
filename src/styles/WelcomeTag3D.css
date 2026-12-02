@@ -183,9 +183,19 @@
 /* Narrow phones: keep the phrase on one or two comfortable lines. */
 @media (max-width: 420px) {
   .welcome-3d {
-    /* Narrow phones: still larger than before, but the phrase has to stay on
-       one or two comfortable lines. */
-    --welcome-size: clamp(1.75rem, 8.2vw, 2.3rem);
+    /* Phase 52 — the phrase was overcrowding narrow phones.
+
+       Remember 1rem = 10px here (index.css sets html font-size: 62.5%).
+
+       The previous clamp was 1.75rem / 8.2vw / 2.3rem. Because 8.2vw passes the
+       2.3rem ceiling at every phone width from ~280px up, the phrase rendered at
+       a flat 23px on a 320px screen and on a 420px screen alike — it never
+       actually shrank, which is what made it read as oversized on mobile.
+
+       The vw term is now low enough to do the work: 18px at 320px, ~19.5px at
+       375px, ~21.8px at 420px. A real reduction, and it scales with the screen
+       instead of sitting pinned at its ceiling. */
+    --welcome-size: clamp(1.8rem, 5.2vw, 2.25rem);
   }
   .welcome-3d__text {
     gap: 0.02em 0.26em;

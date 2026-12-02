@@ -195,8 +195,13 @@ const About = () => {
                             <div className="image-decoration image-decoration-2"></div>
                             <div className="image-decoration image-decoration-3"></div>
                             
-                            {/* Main Image Wrapper */}
-                            <div className="relative w-72 h-72 md:w-80 md:h-80 lg:w-96 lg:h-96">
+                            {/* Main Image Wrapper
+                                Phase 52 — the portrait was 288/320/384px, which
+                                left a lot of empty stage around it on a large
+                                screen. The size now lives on the container as a
+                                single fluid value, so it grows with the column
+                                instead of stepping at two breakpoints. */}
+                            <div className="about-image-stage">
                                 {/* Additional Spinning Rings */}
                                 <div className="circle-spin-3"></div>
                                 <div className="circle-spin-2"></div>

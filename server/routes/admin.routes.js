@@ -63,7 +63,7 @@ router.get('/users', async (req, res) => {
 
         const total = await User.countDocuments(filter);
         const users = await User.find(filter)
-            .select('name username email avatar role isActive isPremium lastLoginAt loginCount createdAt')
+            .select('name username email avatar role isActive isPremium cvVerified cvVerifiedAt lastLoginAt loginCount createdAt')
             .sort({ createdAt: -1 })
             .skip((page - 1) * limit)
             .limit(limit);
@@ -97,6 +97,53 @@ router.patch('/users/:id/status', async (req, res) => {
     } catch (error) {
         console.error('Error updating user status:', error);
         res.status(500).json({ success: false, message: 'Failed to update user status' });
+    }
+});
+
+/**
+ * Phase 51 — grant or revoke CV download verification.
+ *
+ * Owner-only by virtue of the router-wide `auth` + `isOwner` above, which keeps
+ * the standing rule intact: `admin` is a regular-user-equivalent role and does
+ * not pass. Nothing here loosens `isOwner`.
+ *
+ * This controls downloads only. The CV itself stays readable for everyone; see
+ * the note in cv.controller.js for why a view gate would be theatre.
+ */
+router.patch('/users/:id/cv-verification', async (req, res) => {
+    try {
+        const { verified } = req.body;
+        if (typeof verified !== 'boolean') {
+            return res.status(400).json({ success: false, message: 'verified must be a boolean' });
+        }
+
+        // You cannot verify yourself: the owner's own downloads come from the
+        // owner role, and self-verification here would be a silent escalation.
+        if (String(req.params.id) === String(req.user._id)) {
+            return res.status(400).json({
+                success: false,
+                message: 'You cannot change your own CV verification.'
+            });
+        }
+
+        const user = await User.findByIdAndUpdate(
+            req.params.id,
+            {
+                cvVerified: verified,
+                cvVerifiedAt: verified ? new Date() : null,
+                cvVerifiedBy: verified ? req.user._id : null
+            },
+            { new: true }
+        ).select('name email username role cvVerified cvVerifiedAt');
+
+        if (!user) {
+            return res.status(404).json({ success: false, message: 'User not found' });
+        }
+
+        res.json({ success: true, data: user });
+    } catch (error) {
+        console.error('Error updating CV verification:', error);
+        res.status(500).json({ success: false, message: 'Failed to update CV verification' });
     }
 });
 

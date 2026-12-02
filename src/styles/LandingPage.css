@@ -1,5 +1,69 @@
 /* ==================== LANDING PAGE - TYPOGRAPHY ENHANCEMENTS ==================== */
 
+/* ---------------------------------------------------------------------------
+   Phase 52 — landing page type, one clear step up.
+
+   Two things are easy to get wrong here, so both are pinned by
+   tests/landing-type-scale.test.mjs:
+
+   1. `html { font-size: 62.5% }` (index.css:28) means 1rem = 10px, not 16px.
+      A value copied from a 16px-root project shrinks this page by 40%.
+
+   2. `:root` already raises the base with the viewport — 1.6rem (16px) by
+      default, 1.8rem (18px) from 640px, 2.0rem (20px) from 1024px. Those
+      blocks are in index.css. This file is imported later, so a rule here wins
+      on equal specificity. That means the override has to repeat the whole
+      ladder; a single flat value would silently shrink desktop from 20px to 18px.
+
+   Each step below is the same value index.css uses at that width, +10% on body
+   copy and slightly less on the display sizes so the already-large headlines do
+   not start overflowing. The 1.1/1.2/1.5/2/2.5/3.2/4/5 curve and the 1.25 ratio
+   are untouched — only the number they start from.
+
+   Nothing outside `.landing-page` is affected.
+   --------------------------------------------------------------------------- */
+.landing-page {
+  --font-size-base: 1.76rem; /* 17.6px, was 16px */
+
+  --text-base: var(--font-size-base);
+  --text-xs: calc(var(--font-size-base) / (var(--scale) * 1.1));
+  --text-sm: calc(var(--font-size-base) / 1.1);
+  --text-lg: calc(var(--font-size-base) * 1.2);
+  --text-xl: calc(var(--font-size-base) * 1.5);
+  --text-2xl: calc(var(--font-size-base) * 2);
+  --text-3xl: calc(var(--font-size-base) * 2.5);
+  --text-4xl: calc(var(--font-size-base) * 3.2);
+  --text-5xl: calc(var(--font-size-base) * 4);
+  --text-6xl: calc(var(--font-size-base) * 5);
+}
+
+@media (min-width: 640px) {
+  .landing-page {
+    --font-size-base: 1.98rem; /* 19.8px, was 18px */
+  }
+}
+
+@media (min-width: 1024px) {
+  .landing-page {
+    --font-size-base: 2.16rem; /* 21.6px, was 20px */
+  }
+}
+
+@media (max-width: 400px) {
+  .landing-page {
+    /* Narrow phones: hold roughly the original 16px rather than pushing
+       paragraphs into a wall. index.css leaves phones at 16px; this is 16.8px. */
+    --font-size-base: 1.68rem;
+  }
+}
+
+/* The real collaboration-banner headline is a Tailwind-scaled <h1>, not a token
+   consumer, so its size is left to those utilities. Only the leading is set
+   here, because the larger neighbouring copy can otherwise crowd it. */
+.landing-page .hero-content h1 {
+  line-height: 1.08;
+}
+
 /* Section Spacing */
 .about,
 .skills,
@@ -265,7 +329,7 @@
 .loader-text {
   font-size: 2.5rem;
   font-weight: 800;
-  font-family: 'Orbitron', 'Poppins', sans-serif;
+  font-family: 'Poppins', sans-serif;
   color: var(--textColor);
   margin-bottom: 2rem;
 }
@@ -1093,7 +1157,10 @@
   gap: 0.9rem;
   min-height: 96px;
   padding: 1.1rem 1.25rem;
-  border-radius: 20px;
+  /* Phase 50 — pill geometry. The cards are tall, so a 20px radius read as a
+     rounded rectangle rather than a deliberate shape; half the min-height makes
+     them read as one control. */
+  border-radius: calc(96px / 2);
   border: 1px solid rgba(255, 255, 255, 0.12);
   background: rgba(255, 255, 255, 0.05);
   backdrop-filter: blur(12px);
@@ -1127,6 +1194,8 @@
 .lp-hero .lp-action--primary .lp-action__title { font-size: 1.25rem; }
 .lp-hero .lp-action--primary .lp-action__icon { width: 54px; height: 54px; font-size: 1.4rem; }
 .lp-hero .lp-action--primary::before { background: rgba(255, 255, 255, 0.45); }
+/* Taller card, matching pill: half of its own min-height. */
+.lp-hero .lp-action--primary { border-radius: calc(108px / 2); }
 .lp-hero .lp-action--accent {
   border-color: color-mix(in srgb, var(--mainColor, #00efff) 42%, transparent);
   background: color-mix(in srgb, var(--mainColor, #00efff) 12%, rgba(255, 255, 255, 0.04));
@@ -1140,7 +1209,8 @@
   justify-content: center;
   width: 48px;
   height: 48px;
-  border-radius: 14px;
+  /* Concentric with the pill instead of a rounded square inside it. */
+  border-radius: 50%;
   background: rgba(255, 255, 255, 0.14);
   border: 1px solid rgba(255, 255, 255, 0.18);
   font-size: 1.25rem;
@@ -1162,8 +1232,8 @@
 @media (max-width: 720px) {
   .lp-hero .lp-actions { max-width: 30rem; }
   .lp-hero .lp-actions__secondary { grid-template-columns: minmax(0, 1fr); }
-  .lp-hero .lp-action { min-height: 84px; padding: 0.95rem 1.05rem; }
-  .lp-hero .lp-action--primary { min-height: 96px; padding: 1.15rem 1.2rem; }
+  .lp-hero .lp-action { min-height: 84px; padding: 0.95rem 1.05rem; border-radius: calc(84px / 2); }
+  .lp-hero .lp-action--primary { min-height: 96px; padding: 1.15rem 1.2rem; border-radius: calc(96px / 2); }
   .lp-hero .lp-action__icon { width: 42px; height: 42px; font-size: 1.1rem; }
   .lp-hero .lp-action__title { font-size: 1rem; }
   .lp-hero .lp-action__note { font-size: 0.82rem; }

@@ -37,7 +37,14 @@
     <!-- Fonts -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700;800;900&family=Orbitron:wght@400;500;600;700;800;900&family=Inter:wght@300;400;500;600;700;800;900&family=Fira+Code:wght@300;400;500;600;700&family=Montserrat:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet">
+    <!-- Phase 49 — the site chrome is one typeface: Poppins, defined in index.css.
+         Orbitron is gone: its only consumers were three chrome overrides (now
+         Poppins), one Tailwind class, and a theme field nothing read.
+         Inter and Montserrat stay on purpose — they are not chrome. They are
+         options in the CV and portfolio font pickers, and ThemeContext writes
+         fontBody onto the body for some themes, so dropping them would silently
+         degrade a working feature. Fira Code is the real monospace for code. -->
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700;800;900&family=Inter:wght@300;400;500;600;700;800;900&family=Montserrat:wght@300;400;500;600;700;800;900&family=Fira+Code:wght@300;400;500;600;700&display=swap" rel="stylesheet">
     
     
     <title>E-Folio Pro - Advanced Portfolio Platform</title>

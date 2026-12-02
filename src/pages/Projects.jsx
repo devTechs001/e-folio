@@ -131,6 +131,23 @@ const Projects = () => {
                 return;
             }
 
+            // Phase 49 — paint the saved copy first.
+            //
+            // The request below can take a second or more, and the page used to
+            // show nothing until it settled, which is what read as "lagging".
+            // The bundled catalogue is already in memory, so it is rendered
+            // immediately and then reconciled with the live response. It is
+            // labelled as the saved copy, never as live data.
+            if (!loadedOnceRef.current) {
+                const early = getSnapshotSection('projects').projects;
+                const earlyItems = (Array.isArray(early) ? early : []).filter(p => !isLabExperiment(p));
+                if (earlyItems.length) {
+                    setProjects(dedupeProjects(earlyItems));
+                    setContentSource('snapshot');
+                    setLoading(false);
+                }
+            }
+
             if (!loadedOnceRef.current) setLoading(true);
             // Live API first; the saved local copy keeps the section complete
             // and consistent when the backend cannot supply it. No technical
@@ -588,24 +605,39 @@ const Projects = () => {
         window.scrollTo({ top: 0, behavior: 'smooth' });
     }, []);
 
-    if (loading) {
+    // Phase 49 — the page used to return a full-screen loader until the fetch
+    // settled, so the whole page was blank and then snapped in. It now always
+    // renders its shell and shows skeleton cards where the grid will be, which
+    // removes the layout jump and the perceived "lag".
+    if (loading && !projects.length) {
         return (
-            <section className="min-h-screen bg-bgColor flex items-center justify-center">
-                <div className="flex flex-col items-center gap-6">
-                    <div className="relative">
-                        <div className="project-loader"></div>
-                        <div className="project-loader-inner"></div>
+            <section className="projects-section bg-bgColor py-20 px-4 md:px-8 lg:px-16" id="projects">
+                <div className="portfolio-hero max-w-7xl mx-auto mb-16">
+                    <div className="text-center mb-12 projects-header">
+                        <p className="text-textColor/60 text-sm uppercase tracking-[0.2em] mb-3">Portfolio</p>
+                        <h2 className="text-3xl md:text-4xl font-bold text-textColor mb-3">
+                            Loading <span className="gradient-text">Projects</span>
+                        </h2>
+                        <p className="text-textColor/60">Fetching the latest published work…</p>
                     </div>
-                    <div className="text-center">
-                        <p className="text-textColor text-xl font-semibold mb-2 animate-pulse">
-                            Loading Amazing Projects...
-                        </p>
-                        <div className="flex gap-2 justify-center">
-                            <span className="loading-dot"></span>
-                            <span className="loading-dot" style={{ animationDelay: '0.2s' }}></span>
-                            <span className="loading-dot" style={{ animationDelay: '0.4s' }}></span>
-                        </div>
+                </div>
+                <div className="max-w-7xl mx-auto" aria-busy="true" aria-live="polite">
+                    <div className="projects-grid view-mode-grid">
+                        {Array.from({ length: 6 }).map((_, index) => (
+                            <div
+                                key={`projects-skeleton-${index}`}
+                                className="project-skeleton"
+                                style={{ animationDelay: `${index * 0.08}s` }}
+                                aria-hidden="true"
+                            >
+                                <div className="project-skeleton__media" />
+                                <div className="project-skeleton__line project-skeleton__line--title" />
+                                <div className="project-skeleton__line" />
+                                <div className="project-skeleton__line project-skeleton__line--short" />
+                            </div>
+                        ))}
                     </div>
+                    <span className="sr-only">Loading projects</span>
                 </div>
             </section>
         );
