@@ -1999,6 +1999,48 @@ class ApiService {
         }
     }
 
+    /**
+     * Phase 60 — download the owner analytics report as a real PDF.
+     *
+     * The endpoint answers with a binary PDF, so this method intentionally
+     * does NOT go through request() (which JSON-parses every body and would
+     * corrupt the file). It returns the raw Blob for the dashboard to save.
+     * Previously this method did not exist, so the "Export as PDF" button
+     * threw a TypeError every time it was clicked.
+     */
+    async generatePDFReport(params = {}) {
+        const controller = new AbortController();
+        const timer = setTimeout(() => controller.abort(), 60000);
+        try {
+            const response = await fetch(`${this.baseURL}/analytics/reports/pdf`, {
+                method: 'POST',
+                headers: this.getHeaders(),
+                body: JSON.stringify({
+                    timeRange: params.timeRange || '7d',
+                    filters: params.filters || {},
+                    sections: params.sections || []
+                }),
+                signal: controller.signal
+            });
+            if (!response.ok) {
+                let message = `Request failed with status ${response.status}`;
+                try {
+                    const body = await response.json();
+                    if (body && body.message) message = body.message;
+                } catch (e) { /* non-JSON error body */ }
+                throw new Error(message);
+            }
+            return await response.blob();
+        } catch (error) {
+            if (error.name === 'AbortError' || error.name === 'TimeoutError') {
+                throw new Error('PDF generation timed out. Please try again.');
+            }
+            throw error;
+        } finally {
+            clearTimeout(timer);
+        }
+    }
+
     async getCustomEvents(timeRange = '7d', filters = {}) {
         try {
             const query = new URLSearchParams({ timeRange, ...filters });

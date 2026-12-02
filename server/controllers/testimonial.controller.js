@@ -144,9 +144,10 @@ exports.submitTestimonial = asyncHandler(async (req, res, next) => {
             year: new Date().getFullYear()
         };
 
-        // Send notification to portfolio owner/admin
+        // Send notification to the portfolio owner (Phase 60: owner and
+        // admin are the same person — OWNER_EMAIL is the primary recipient).
         await emailService.send({
-            to: process.env.ADMIN_EMAIL || process.env.SMTP_USER || 'admin@yourportfolio.com',
+            to: process.env.OWNER_EMAIL || process.env.ADMIN_EMAIL || process.env.SMTP_USER || 'admin@yourportfolio.com',
             subject: '🚀 New Testimonial Received',
             template: 'new-testimonial',
             data: emailData

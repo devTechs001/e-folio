@@ -163,8 +163,14 @@ const Analytics = () => {
         filters,
         metrics: selectedMetrics 
       });
-      
-      const blob = new Blob([response.data], { 
+      // Phase 60 — the API answers with { data: { format, content } }; the
+      // old code Blob-ed the object itself, which downloaded a 17-byte
+      // "[object Object]" file.
+      const content = response?.data?.content;
+      if (typeof content !== 'string') {
+        throw new Error(response?.message || 'The export returned no data');
+      }
+      const blob = new Blob([content], { 
         type: format === 'csv' ? 'text/csv' : 'application/json' 
       });
       const url = window.URL.createObjectURL(blob);
@@ -182,13 +188,16 @@ const Analytics = () => {
   const exportToPDF = async () => {
     try {
       toast.loading('Generating PDF report...');
-      const response = await apiService.generatePDFReport({ 
+      // Phase 60 — the service returns the raw PDF Blob (the endpoint is
+      // binary, so request() is not used).
+      const blob = await apiService.generatePDFReport({ 
         timeRange, 
         filters,
         sections: ['overview', 'traffic', 'behavior', 'conversion']
       });
-      
-      const blob = new Blob([response.data], { type: 'application/pdf' });
+      if (!(blob instanceof Blob) || blob.size === 0) {
+        throw new Error('The PDF report came back empty');
+      }
       const url = window.URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
@@ -201,20 +210,11 @@ const Analytics = () => {
     }
   };
 
-  // Schedule Reports
-  const scheduleReport = async (frequency, email) => {
-    try {
-      await apiService.scheduleAnalyticsReport({
-        frequency, // daily, weekly, monthly
-        email,
-        timeRange,
-        format: 'pdf'
-      });
-      toast.success(`Report scheduled successfully! You'll receive ${frequency} reports at ${email}`);
-    } catch (err) {
-      toast.error('Failed to schedule report.');
-    }
-  };
+  // Phase 60 — the "schedule reports" handler was removed: no button called
+  // it, and it invoked apiService.scheduleAnalyticsReport(), which did not
+  // exist (any click path would have been a guaranteed TypeError). Scheduled
+  // report delivery has no backing endpoint yet; if it is ever added, the
+  // handler comes back with it (backlog).
 
   // Components
   const MetricCard = ({ title, value, change, icon: Icon, color, description, trend, onClick }) => (
