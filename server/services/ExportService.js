@@ -1,6 +1,5 @@
 // services/ExportService.js
 const { Parser } = require('@json2csv/plainjs');
-const ExcelJS = require('exceljs');
 const PDFDocument = require('pdfkit');
 const TrackingSession = require('../models/TrackingSession');
 const AdvancedFilters = require('../utils/advancedFilters');
@@ -58,8 +57,18 @@ class ExportService {
 
     /**
      * Export to Excel
+     *
+     * exceljs is loaded lazily on purpose: it is a heavyweight dependency that
+     * only this code path needs, and requiring it at module load (as this file
+     * used to) made the whole export engine unloadable when it was missing.
      */
     async exportToExcel(sessions) {
+        let ExcelJS;
+        try {
+            ExcelJS = require('exceljs');
+        } catch (e) {
+            throw new Error('Excel export is not available on this server (exceljs is not installed)');
+        }
         const workbook = new ExcelJS.Workbook();
         const worksheet = workbook.addWorksheet('Analytics Data');
 

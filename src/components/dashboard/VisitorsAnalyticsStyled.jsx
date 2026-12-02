@@ -300,8 +300,14 @@ const VisitorsAnalytics = () => {
                 format,
                 type: 'visitors'
             });
-            
-            const blob = new Blob([response.data], { 
+            // Phase 60 — same fix as Analytics.jsx: the API answers with
+            // { data: { format, content } }; Blob-ing the object produced a
+            // "[object Object]" download.
+            const content = response?.data?.content;
+            if (typeof content !== 'string') {
+                throw new Error(response?.message || 'The export returned no data');
+            }
+            const blob = new Blob([content], { 
                 type: format === 'csv' ? 'text/csv' : 'application/json' 
             });
             const url = window.URL.createObjectURL(blob);

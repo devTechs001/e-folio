@@ -100,33 +100,36 @@ async function seedProjects() {
         await mongoose.connect(process.env.MONGODB_URI || 'mongodb://localhost:27017/e-folio');
         console.log('Connected to MongoDB');
 
-        // Phase 32: the seeded admin credentials come ONLY from the
-        // environment (Render). No demo email or password is compiled in.
-        const adminEmail = (process.env.ADMIN_EMAIL || '').replace(/^["']|["']$/g, '').trim().toLowerCase();
-        const adminPassword = (process.env.ADMIN_PASSWORD || '').replace(/^["']|["']$/g, '').trim();
+        // Phase 32 + 60: the seeded privileged account's credentials come
+        // ONLY from the environment (Render). No demo email or password is
+        // compiled in. Phase 60: admin and owner are the SAME person — the
+        // single privileged account is the owner (OWNER_EMAIL /
+        // OWNER_PASSWORD[_HASH]); the separate ADMIN_* account is gone.
+        const security = require('./config/security');
+        const ownerEmail = security.getOwnerEmail();
 
-        let adminUser = adminEmail ? await User.findOne({ email: adminEmail }) : null;
+        let adminUser = ownerEmail ? await User.findOne({ email: ownerEmail }) : null;
         if (!adminUser) {
             adminUser = await User.findOne({ role: { $in: ['admin', 'owner'] } });
         }
 
         if (!adminUser) {
-            if (!adminEmail || !adminPassword) {
-                throw new Error('No admin/owner account found. Set ADMIN_EMAIL and ADMIN_PASSWORD in the Render environment before seeding.');
+            if (!process.env.OWNER_EMAIL || (!process.env.OWNER_PASSWORD && !process.env.OWNER_PASSWORD_HASH)) {
+                throw new Error('No owner account found. Set OWNER_EMAIL and OWNER_PASSWORD (or OWNER_PASSWORD_HASH) in the environment before seeding.');
             }
             const bcrypt = require('bcryptjs');
-            const hashedPassword = await bcrypt.hash(adminPassword, 12);
-            const newAdmin = new User({
-                name: process.env.ADMIN_NAME || 'Admin User',
-                username: 'admin',
-                email: adminEmail,
-                password: hashedPassword,
-                role: 'admin',
+            const passwordHash = process.env.OWNER_PASSWORD_HASH || await bcrypt.hash(process.env.OWNER_PASSWORD, 12);
+            const newOwner = new User({
+                name: process.env.OWNER_NAME || 'Portfolio Owner',
+                username: 'owner',
+                email: ownerEmail,
+                password: passwordHash,
+                role: 'owner',
                 isEmailVerified: true
             });
-            await newAdmin.save();
-            console.log('Admin user created from environment credentials');
-            adminUser = newAdmin;
+            await newOwner.save();
+            console.log('Owner user created from environment credentials');
+            adminUser = newOwner;
         }
 
         console.log(`Using admin user: ${adminUser.name}`);

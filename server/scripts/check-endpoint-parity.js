@@ -204,6 +204,15 @@ function collectFrontendCalls() {
             add(m[1].replace(/^\/api/, ''), methodMatch ? methodMatch[1].toUpperCase() : 'GET');
         }
 
+        // fetch(`${this.baseURL}/path`, { method: 'POST' }) — raw fetches that
+        // build the URL from the client base URL (used for binary endpoints
+        // like the Phase 60 PDF report that request() cannot JSON-parse).
+        const baseFetchRe = /\bfetch\(\s*`\$\{this\.baseURL\}(\/[^'`]+)`(?:,?\s*\{([\s\S]{0,600}?)\})?/g;
+        while ((m = baseFetchRe.exec(source)) !== null) {
+            const methodMatch = /method\s*:\s*['"`]([A-Za-z]+)['"`]/.exec(m[2] || '');
+            add(m[1].split('?')[0], methodMatch ? methodMatch[1].toUpperCase() : 'GET');
+        }
+
         // Endpoint maps: object entries whose value is a relative API path
         // that is handed to request() through a variable, e.g. the
         // PUBLIC_ENDPOINTS table (`lab: '/lab/public?limit=100'`). The other

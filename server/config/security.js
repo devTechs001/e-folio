@@ -123,9 +123,10 @@ function assertProductionConfig() {
     if (!process.env.OWNER_PASSWORD && !process.env.OWNER_PASSWORD_HASH) {
         issues.push('OWNER_PASSWORD / OWNER_PASSWORD_HASH is missing');
     }
-    if (Boolean(process.env.ADMIN_EMAIL) !== Boolean(process.env.ADMIN_PASSWORD)) {
-        issues.push('ADMIN_EMAIL / ADMIN_PASSWORD must be set together');
-    }
+    // Phase 60: admin and owner are the same person. The OWNER_* pair is the
+    // only privileged credential; there is no second ADMIN_EMAIL /
+    // ADMIN_PASSWORD account, so no pairing check. (ADMIN_EMAIL survives, if
+    // set, only as a notification-recipient fallback.)
     if (!process.env.MONGODB_URI) issues.push('MONGODB_URI is missing');
     if (!process.env.CLIENT_URL) issues.push('CLIENT_URL is missing');
     return issues;

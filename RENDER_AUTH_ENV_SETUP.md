@@ -16,8 +16,7 @@ a secret environment variable, then redeploy. These four keys are declared in
 | --- | --- | --- | --- |
 | `OWNER_EMAIL` | `server/config/security.js` → `POST /api/auth/login/owner` | Yes, in production | The email the portfolio owner signs in with |
 | `OWNER_PASSWORD` | same route, via `security.verifyOwnerPassword()` | Yes (or the hash below) | A strong, unique password from a password manager |
-| `ADMIN_EMAIL` | project seed scripts only | Only if seeding | Email for the seeded `admin` account |
-| `ADMIN_PASSWORD` | project seed scripts only | With `ADMIN_EMAIL` | A strong, unique password (bcrypt-hashed before storage) |
+| ~~`ADMIN_EMAIL` / `ADMIN_PASSWORD`~~ | — | No | **Retired (Phase 60): admin and owner are the same person.** The `OWNER_*` pair above is the only privileged credential; the seed scripts use it too. `ADMIN_EMAIL`, if still set, is only a fallback notification recipient. |
 
 Optional: `OWNER_PASSWORD_HASH` (a bcrypt hash) can be used **instead of**
 `OWNER_PASSWORD`; add it manually in the Render dashboard if preferred. If both
@@ -55,10 +54,11 @@ no owner login can match, and `/health` reports the missing variable through
 4. Sign in at `/login/owner` with the owner email and password. Confirm a
    regular account still signs in at `/login`, and that the owner email is
    rejected there.
-5. If project seeding runs on Render, set `ADMIN_EMAIL` + `ADMIN_PASSWORD`
-   together. The seed scripts no longer contain a hard-coded demo password;
-   with neither variable set they reuse an existing `admin`/`owner` record or
-   stop with a clear message instead of inventing credentials.
+5. If project seeding runs on Render, it reuses the **owner** account (same
+   person, Phase 60) — no separate admin variables. With no `owner`/`admin`
+   record in the database and no `OWNER_EMAIL` + `OWNER_PASSWORD[_HASH]`
+   set, the seed script stops with a clear message instead of inventing
+   credentials.
 
 ## Important
 

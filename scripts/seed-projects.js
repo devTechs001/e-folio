@@ -470,16 +470,18 @@ async function seedProjects() {
         await mongoose.connect(process.env.MONGODB_URI || 'mongodb://localhost:27017/efolio');
         console.log('Connected to MongoDB');
 
-        // Phase 32: this ESM seed never creates accounts and never contains
-        // credentials. It reuses an existing admin/owner record; the CommonJS
-        // server seed can create one from ADMIN_EMAIL / ADMIN_PASSWORD.
-        const adminEmail = (process.env.ADMIN_EMAIL || '').replace(/^["']|["']$/g, '').trim().toLowerCase();
-        let adminUser = adminEmail ? await User.findOne({ email: adminEmail }) : null;
+        // Phase 32 + 60: this ESM seed never creates accounts and never
+        // contains credentials. Phase 60: admin and owner are the SAME
+        // person — the single privileged account is the owner (created by
+        // server/seed-projects.js from OWNER_EMAIL / OWNER_PASSWORD). The
+        // legacy `admin` role is still accepted for existing records.
+        const ownerEmail = (process.env.OWNER_EMAIL || '').replace(/^["']|["']$/g, '').trim().toLowerCase();
+        let adminUser = ownerEmail ? await User.findOne({ email: ownerEmail }) : null;
         if (!adminUser) {
             adminUser = await User.findOne({ role: { $in: ['admin', 'owner'] } });
         }
         if (!adminUser) {
-            throw new Error('No admin/owner account found. Set ADMIN_EMAIL and ADMIN_PASSWORD in the Render environment and run server/seed-projects.js first.');
+            throw new Error('No owner account found. Set OWNER_EMAIL / OWNER_PASSWORD in the environment and run server/seed-projects.js first.');
         }
 
         console.log(`Using admin user: ${adminUser.name}`);

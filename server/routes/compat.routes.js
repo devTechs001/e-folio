@@ -31,6 +31,7 @@ const LearningProgress = require('../models/LearningProgress');
 const { NotificationPreference, PushSubscription } = require('../models/NotificationPreference');
 const aiController = require('../controllers/ai.controller');
 const { publishTrackingEvent } = require('../socket/tracking.handler');
+const ExportService = require('../services/ExportService');
 
 // analyticsRoutes already ran auth/isOwner before falling through; avoid a
 // second database lookup when req.user is already populated.
@@ -210,17 +211,33 @@ router.get('/analytics/reviews-visitors/correlation', safe(async (req, res) => {
     ok(res, { visitors, reviews, reviewsPerVisitor: visitors ? Math.round((reviews / visitors) * 1000) / 1000 : 0 });
 }));
 
+// Phase 60 — real export through the (previously unwired) ExportService.
+// The dashboard hands the `content` string straight to a Blob; returning it
+// inside the JSON envelope keeps the client's shared request() parser happy
+// while still delivering a usable CSV/JSON file.
 router.get('/analytics/export', safe(async (req, res) => {
-    const rows = await TrackingSession.find(dateFilter(req))
+    const format = String(req.query.format || 'json').toLowerCase();
+    if (!['csv', 'json'].includes(format)) {
+        return res.status(400).json({ success: false, message: "format must be 'csv' or 'json'" });
+    }
+    const sessions = await TrackingSession.find(dateFilter(req))
         .sort({ startTime: -1 }).limit(1000).lean();
-    ok(res, {
-        format: 'json',
-        rows: rows.map(s => ({
-            sessionId: s.sessionId, startTime: s.startTime, duration: s.duration,
-            pagesViewed: s.pagesViewed, clicks: s.clicks,
-            country: s.location?.country, device: s.device?.type
-        }))
-    });
+    const content = format === 'csv'
+        ? ExportService.exportToCSV(sessions)
+        : JSON.stringify(sessions, null, 2);
+    ok(res, { format, content }, { rowCount: sessions.length });
+}));
+
+// Phase 60 — PDF report download (owner dashboard "Export as PDF" button).
+// Binary response on purpose: the client fetches it as a Blob and never
+// JSON-parses it.
+router.post('/analytics/reports/pdf', safe(async (req, res) => {
+    const sessions = await TrackingSession.find(dateFilter(req))
+        .sort({ startTime: -1 }).limit(1000).lean();
+    const buffer = await ExportService.exportToPDF(sessions);
+    res.setHeader('Content-Type', 'application/pdf');
+    res.setHeader('Content-Disposition', `attachment; filename="analytics-report-${Date.now()}.pdf"`);
+    res.send(buffer);
 }));
 
 // Must be registered after the specific /visitors/* paths above.

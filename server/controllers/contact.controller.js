@@ -84,7 +84,9 @@ exports.sendContactMessage = async (req, res) => {
 
                 await transporter.sendMail({
                     from: process.env.EMAIL_FROM || process.env.SMTP_USER,
-                    to: process.env.ADMIN_EMAIL || process.env.SMTP_USER,
+                    // Phase 60: the owner IS the admin (same person), so the
+                    // owner's address is the primary recipient.
+                    to: process.env.OWNER_EMAIL || process.env.ADMIN_EMAIL || process.env.SMTP_USER,
                     subject: `Portfolio Contact: ${subject}`,
                     html: emailContent,
                     replyTo: email

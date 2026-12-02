@@ -120,8 +120,9 @@ check('no secret, external write or owner-role rewrite was introduced', () => {
     ].map(read).join('\n');
     assert.doesNotMatch(changed, /AIza[0-9A-Za-z_\-]{20,}|mongodb\+srv:\/\/|ghp_[A-Za-z0-9]{20,}/);
     assert.doesNotMatch(changed, /role: 'owner'/);
-    // The seeded admin account and its credentials are deliberately untouched.
-    assert.match(read('server/seed-projects.js'), /role: 'admin'/);
+    // Phase 60: the seed's single privileged account is the owner (admin and
+    // owner are the same person), created only from the OWNER_* environment.
+    assert.match(read('server/seed-projects.js'), /role: 'owner'/);
 });
 
 check('package scripts and the confidential report are wired', () => {

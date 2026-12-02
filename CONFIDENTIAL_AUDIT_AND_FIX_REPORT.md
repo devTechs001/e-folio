@@ -4263,6 +4263,29 @@ been observed rendering or printed.
     endpoint tables placed in pages or components remain invisible (whole
     repo scope is unusable while React Router `path:`/`to:` strings
     exist). Wider coverage would need a key-name or file allow-list.
+94. Phase 59: the "CI/CD Pipeline" frontend job still failed on the push
+    to main after the Phase 56 lockfile fix (run completed in ~1m07s).
+    CI job logs are not fetchable from this sandbox, so the failing step
+    remains unconfirmed. Investigate from a machine that can read Actions
+    logs (or add `npm ci --loglevel=verbose` output capture).
+95. Phase 59: the owner's frontend deploy workflows ("Deploy to GitHub
+    Pages", "Deploy Frontend to Multiple Platforms", and friends) fail on
+    every merge — pre-existing pattern. If production traffic is served
+    from those deploys, the public site lags main (stale reviews page,
+    stale Lab mapping). Owner to check a failed run's log; fix belongs in
+    those workflows, not in `ci-cd.yml`.
+96. Phase 60: scheduled analytics report delivery (daily/weekly/monthly
+    email reports) has no backing endpoint — the dead UI handler was
+    removed rather than wired to a fake. A real build: a `ScheduledReport`
+    model, an in-process dispatcher (single-instance backend), an email
+    template, create/list/cancel routes, and a small dashboard UI.
+    `ExportService.scheduleExport`/`calculateNextRun` already exist as the
+    config half.
+97. Phase 60: the Excel export path (`ExportService.exportToExcel`) needs
+    `exceljs`, which is intentionally NOT installed; the require is lazy so
+    the module loads and only that path answers with a clear error. If
+    xlsx export is wanted: `npm i exceljs` in `server/` and expose a
+    `format=excel` option (the route currently validates `csv|json`).
 
 ## 3ax. Phases 51–52 — verified CV downloads, and type that fits the root
 
@@ -4908,3 +4931,200 @@ smoke, Vite build 20.81s, PWA); `check-endpoint-parity.js --strict`
 — the maintenance logic is unit-tested against an injected fake db), and
 the rendered Lab grid (no browser). No push, PR or merge was requested or
 made for this phase; PR #4 remains open and untouched.
+
+## 3be. Phase 59 — "the review system not working": verification, runtime diagnosis, hardening
+
+Owner report, right after the Phase 58 merge: **the review system not
+working.**
+
+### Verification first (all consistent)
+
+- The Phase 58 fix (stale-index self-heal + 409 guard + Lab endpoint) is
+  in this branch's base (`f43d18c`).
+- **The Render backend deploy ran and succeeded after the Phase 58 merge**
+  (run 46831132849, "Deploy Backend to Render", 11s) — the production
+  backend is on the new code, and its database was healed at boot.
+- The full flow was traced end-to-end in code and is coherent:
+  `POST /reviews/submit` (anonymous, rate-limited) → stored `pending` →
+  owner moderates via `POST /reviews/:id/approve` (owner-only) → public
+  list shows **approved + isPublic only** → live refresh over the
+  `review:changed` socket event. The outbox surfaces 400/409 messages
+  verbatim and queues only genuine network failures. No broken endpoint
+  or event name remains in the chain.
+- The stack the owner tests is **not in this environment** (no :5000
+  here) — it runs on their machine.
+
+### Diagnosis: the fix needs the running process, plus two design facts
+
+1. **The fix only takes effect in a process running the new code.** The
+   Render backend redeployed itself (above). A **local** backend started
+   before Phase 58 still runs the old code with the old unique index in
+   its database: pull, then **restart the backend** — the stale index is
+   dropped on the first connection of the new process (or
+   `db.reviews.dropIndex("property_1_user_1")` for immediate effect).
+2. **A submitted review is `pending` by design.** The public page shows
+   approved reviews only — until the owner approves it in Dashboard →
+   Reviews (pending filter), a fresh submission is invisible publicly.
+   That silence is moderation, not a failure.
+3. **The 24h same-email duplicate guard** answers a repeat test
+   submission with 400 "You have already submitted a review recently" —
+   also by design; use a different email when testing.
+
+### Real gap fixed this phase
+
+`getPublicReviews` was the **only** reviews endpoint without the
+`dbAvailable()` guard every sibling has — a database blip produced a raw
+500, so the public list looked like a dead review system. It now answers
+the standard clean 503 ("temporarily unavailable", `meta.populated:
+false`, no sample data). Also: the E11000 server log is now actionable —
+it names the stale index, the auto-heal path (restart the backend), and
+the exact `dropIndex` command. Regression check added.
+
+### Also observed (owner's workflows, outside this phase's scope)
+
+The frontend deploy workflows — "Deploy to GitHub Pages" (three failing
+runs on the Phase 58 merge alone), "Deploy Frontend to Multiple
+Platforms", and the CI/CD frontend job — have failed on **every** merge,
+pre-existing. If the public site is served from those deploys, visitors
+(and the owner testing there) are seeing a **stale frontend** — with the
+old white reviews page and the old Lab mapping — even though main has
+the fixes. Their Actions logs are not fetchable from this sandbox; the
+owner should check the failed step on the next run (backlog 95).
+
+### Gates
+
+`node --check` clean; `stale-index-maintenance` **8/8** (incl. the new
+503-guard check); full `npm run check` exit 0 (build 23.32s, PWA);
+`check-endpoint-parity --strict` exit 0. Not verified: the owner's local
+runtime and the rendered pages (no browser/DB in this environment). No
+push, PR or merge was requested for this phase; PR #4 remains open and
+untouched.
+
+## 3bf. Phase 60 — one privileged credential pair (admin = owner), error scan, dashboards vs APIs
+
+Owner directive (verbatim): *"the admin/owner credentials to be read from
+env (same person), scan for other errors, fix all, review dashboards against
+apis."*
+
+### 1. Admin and owner are the same person — one env pair
+
+Previously there were **two** privileged-ish pairs in the environment:
+`OWNER_EMAIL`/`OWNER_PASSWORD` (bootstrap owner login, `/login/owner`) and
+`ADMIN_EMAIL`/`ADMIN_PASSWORD` (a second account, role `admin`, created by
+`server/seed-projects.js`, signed in through `/login`). The role model has
+always treated `admin` as a regular-user-equivalent (Phase 41 reverted the
+admin-from-owner promotion), so the second pair was both redundant and
+misleading — it implied a distinct admin person.
+
+Now the **single** `OWNER_*` pair is the only privileged credential:
+
+- `server/config/security.js` — the production startup check no longer
+  demands an `ADMIN_EMAIL`/`ADMIN_PASSWORD` pairing; the comment records
+  that `ADMIN_EMAIL`, if still set, survives only as a notification
+  recipient fallback.
+- `server/seed-projects.js` — the seed now finds/creates the **owner**
+  account from `OWNER_EMAIL` + `OWNER_PASSWORD`/`OWNER_PASSWORD_HASH`
+  (role `owner`, username `owner`); it never reads the `ADMIN_*` variables.
+- `scripts/seed-projects.js` (root ESM seed) — same owner-first lookup;
+  still creates no accounts and carries no credentials.
+- `server/controllers/contact.controller.js` and
+  `server/controllers/testimonial.controller.js` — notification recipients
+  are `OWNER_EMAIL || ADMIN_EMAIL || SMTP_USER` (owner first; the old
+  variable keeps working for existing Render configs).
+- `render.yaml` + `.env.render.example` + `RENDER_AUTH_ENV_SETUP.md` —
+  the four-key block collapses to the owner pair; the retired pair is
+  documented as retired, not silently deleted.
+- Regression tests updated to pin the one-pair design
+  (`tests/render-env-drawer.test.mjs`, `tests/admin-login-links.test.mjs`):
+  the `ADMIN_*` keys must not reappear in `render.yaml`/the env template,
+  the seeds must not read them, and the production pairing check must stay
+  gone.
+
+Operational note for the owner: existing Render environments may still have
+`ADMIN_EMAIL`/`ADMIN_PASSWORD` set — they are now ignored for sign-in
+(harmless), and `ADMIN_EMAIL` still receives mail fallbacks if `OWNER_EMAIL`
+is ever missing.
+
+### 2. Error scan (beyond the credentials)
+
+- Syntax: every `server/**/*.js` passes `node --check`; all relative
+  `require()` specs resolve (no dangling imports).
+- ESLint (root config, server + changed frontend files): **0 errors**.
+- `server/scripts/security-audit.js`: 0 findings.
+- Controllers: every async controller path is wrapped (no bare uncaught
+  handlers); the only empty `catch {}` is the intentional owner-lookup
+  fallback in `auth.middleware.js` (documented there); secret-leak grep
+  clean (jwt/bcrypt error objects do not echo tokens or passwords).
+- The one dead weight found: `server/services/ExportService.js` — a
+  complete export engine (CSV/Excel/PDF/scheduling) that **could not even
+  be `require()`d** because it required `pdfkit` and `exceljs`, neither of
+  which was installed. That is why it was never wired to any route.
+
+### 3. Dashboards reviewed against the APIs
+
+Method: for each dashboard component, every `apiService.*` call was mapped
+to its service method, HTTP verb, and endpoint; each endpoint was checked
+against the registered routes (incl. the compat layer mounted last on
+`/api`); each response envelope was checked against the fields the
+dashboard actually reads.
+
+| Dashboard | Endpoints | Verdict |
+| --- | --- | --- |
+| `AdminPanel.jsx` | `/admin/users`, `/admin/analytics/registrations`, `/admin/users/online`, `/admin/activity`, `/admin/health`, `/admin/settings` (GET/PATCH), `/admin/users/:id/status` (PATCH), `/admin/users/:id/cv-verification` (PATCH), `/admin/users/:id` (DELETE) | ✅ verbs, envelopes, fields all consistent |
+| `SystemMonitorPage.jsx` | `/admin/system`, `/admin/resources`, `/admin/system/cache/purge` | ✅ consistent |
+| `SecurityAuditDashboard.jsx` | `/admin/security-audit`, `/admin/security-controls` | ✅ consistent (`{success,data}` + `meta`) |
+| `UserWorkspaceManager.jsx` | `/admin/users`, `/portfolio/versions`, `/portfolio/templates`, `/cv/versions` (+POST/restore) | ✅ consistent; consumer is defensive (`Array.isArray`) |
+| `LabManager.jsx` | `/lab`, `/lab/stats`, POST `/lab`, PUT/DELETE `/lab/:id`, POST `/lab/:id/poster` | ✅ consistent (poster route is the multi-line registration in `lab.routes.js` — present since Phase 47) |
+| `ReviewsManager.jsx` | reviews outbox/approve/hide | ✅ (Phases 58–59) |
+| `Analytics.jsx` + `VisitorsAnalyticsStyled.jsx` | ~20 `/analytics/*` + `/tracking/analytics/realtime` + export/PDF | ❌ **three real defects** (below) |
+
+False alarms eliminated during the review: `GET /analytics/events` and
+`GET /analytics/export` **do** exist — in `compat.routes.js` (mounted last
+on `/api` after the main routers), owner-gated, real aggregates. The
+Lab poster upload route also exists (multi-line `router.post(` — a
+single-line grep reads it as missing).
+
+### 4. The three analytics defects, fixed
+
+1. **Export downloaded a 17-byte garbage file.** `GET /analytics/export`
+   answered with a JSON envelope `{ data: { format, rows } }`; the
+   dashboards did `new Blob([response.data])` — Blob-ing an **object**,
+   i.e. the literal text `[object Object]`. The CSV button also requested
+   `format=csv`, which the old handler silently ignored (always JSON).
+   Fix: the compat handler now runs the (previously unwired)
+   `ExportService` — `format=csv|json` returns `{ data: { format,
+   content } }` with `content` the ready-to-download string (CSV via
+   `@json2csv/plainjs`, already a dependency); both dashboards Blob the
+   `content` string and throw a clean error if it is missing.
+2. **"Export as PDF" was a guaranteed `TypeError`.** The button called
+   `apiService.generatePDFReport(...)`, which did not exist in the service
+   (and no endpoint existed either). Fix: `pdfkit` is now installed
+   (the code already declared it — the missing dependency is what made
+   `ExportService` unloadable); new owner-gated `POST
+   /api/analytics/reports/pdf` (compat layer) answers with a binary PDF
+   built by `ExportService.exportToPDF`; the new `apiService.generatePDFReport`
+   fetches it as a raw `Blob` (deliberately bypassing `request()`, which
+   JSON-parses every body and would corrupt a file); the dashboard saves
+   the Blob directly. `exceljs` (needed only by the unused Excel path) is
+   now required **lazily** inside `exportToExcel`, so one missing optional
+   dependency can never break the whole module again (backlog 97).
+3. **Dead "schedule reports" handler.** `scheduleReport` called
+   `apiService.scheduleAnalyticsReport(...)`, which does not exist — and
+   no button references `scheduleReport`, so it was dead code waiting to
+   throw the moment anyone wired it up. Removed (backlog 96 for a real
+   implementation: backing endpoint, persistence, dispatcher, UI).
+
+Audit tooling: the parity checker could not see the new raw
+`fetch(\`${this.baseURL}...\`)` call style (a Phase-58-class blind spot).
+A `baseFetchRe` collector was added; parity now reports 547 routes / 585
+calls / 540 matched / 45 legacy / **0 live gaps**, `--strict` exit 0.
+
+### Gates
+
+`node --check` clean (all server files + edited scripts);
+`tests/render-env-drawer.test.mjs` 13/13 and
+`tests/admin-login-links.test.mjs` 10/10; `check-endpoint-parity --strict`
+exit 0; full `npm run check` (lint + entire Node test suite + Vite build)
+run at commit time. Export engine exercised directly: CSV header + rows,
+valid `%PDF-` output, `calculateNextRun` sane. Not verified: a rendered
+browser session (none available here) and live Render deployment.

@@ -28,12 +28,15 @@ const check = (name, fn) => {
 
 /* ------------------------------ Render environment ------------------------------ */
 
-check('render.yaml declares owner/admin credential keys without values', () => {
+check('render.yaml declares the single owner credential pair without values', () => {
     const yaml = read('render.yaml');
-    for (const key of ['OWNER_EMAIL', 'OWNER_PASSWORD', 'ADMIN_EMAIL', 'ADMIN_PASSWORD']) {
+    // Phase 60: admin and owner are the same person — one pair only.
+    for (const key of ['OWNER_EMAIL', 'OWNER_PASSWORD']) {
         const block = new RegExp(`- key: ${key}\\n\\s*sync: false`);
         assert.match(yaml, block, `${key} must be declared with sync:false`);
     }
+    // The retired second pair must not come back.
+    assert.doesNotMatch(yaml, /- key: ADMIN_EMAIL|- key: ADMIN_PASSWORD/);
     assert.doesNotMatch(yaml, /OWNER_PASSWORD:\s*\S|ADMIN_PASSWORD:\s*\S/);
     assert.match(yaml, /Set in the Render dashboard|Render dashboard, never committed/);
     assert.doesNotMatch(yaml, /AIza[0-9A-Za-z_\-]{20,}|ghp_[A-Za-z0-9]{20,}|mongodb\+srv:\/\/[^<\s]/);
@@ -41,9 +44,12 @@ check('render.yaml declares owner/admin credential keys without values', () => {
 
 check('the committed env template carries placeholders only', () => {
     const example = read('.env.render.example');
-    for (const key of ['OWNER_EMAIL', 'OWNER_PASSWORD', 'ADMIN_EMAIL', 'ADMIN_PASSWORD']) {
+    for (const key of ['OWNER_EMAIL', 'OWNER_PASSWORD']) {
         assert.match(example, new RegExp(`^${key}=<[^>]+>$`, 'm'), `${key} must be a placeholder`);
     }
+    // Phase 60 retired the separate ADMIN_* placeholders.
+    assert.doesNotMatch(example, /^ADMIN_EMAIL=/m);
+    assert.doesNotMatch(example, /^ADMIN_PASSWORD=/m);
     assert.match(example, /SAFE TO COMMIT|Never commit|never put real values/i);
     assert.match(example, /OWNER_PASSWORD_HASH/);
     assert.doesNotMatch(example, LEGACY_SECRET);
@@ -69,24 +75,28 @@ check('production owner email is fail-closed and no real address is compiled in'
     assert.match(security, /const fallback = isProduction\(\) \? '' : 'owner@example\.invalid'/);
     assert.doesNotMatch(security, /devtechs842|@gmail\.com/);
     assert.match(security, /issues\.push\('OWNER_EMAIL is missing'\)/);
-    assert.match(security, /ADMIN_EMAIL \/ ADMIN_PASSWORD must be set together/);
+    // Phase 60: no second admin pair exists, so the pairing check is gone.
+    assert.doesNotMatch(security, /ADMIN_EMAIL \/ ADMIN_PASSWORD must be set together/);
+    assert.match(security, /admin and owner are the same person/i);
     assert.match(security, /issues\.push\('OWNER_PASSWORD \/ OWNER_PASSWORD_HASH is missing'\)/);
 });
 
-check('both project seeds read admin credentials from the environment', () => {
+check('both project seeds read the owner credentials from the environment', () => {
     for (const file of ['server/seed-projects.js', 'scripts/seed-projects.js']) {
         const src = read(file);
-        assert.match(src, /process\.env\.ADMIN_EMAIL/, file);
+        // Phase 60: one privileged account (the owner) — no second pair.
+        assert.match(src, /process\.env\.OWNER_EMAIL/, file);
         assert.match(src, /role: \{ \$in: \['admin', 'owner'\] \}/, file);
+        assert.doesNotMatch(src, /process\.env\.ADMIN_EMAIL|process\.env\.ADMIN_PASSWORD/, file);
         assert.doesNotMatch(src, /admin\d{3,}|admin@efolio\.com/, file);
         assert.doesNotMatch(src, /bcrypt\.hash\('[^']+'/, file);
     }
-    assert.match(read('server/seed-projects.js'), /process\.env\.ADMIN_PASSWORD/);
-    assert.match(read('server/seed-projects.js'), /ADMIN_EMAIL and ADMIN_PASSWORD in the Render environment/);
+    assert.match(read('server/seed-projects.js'), /process\.env\.OWNER_PASSWORD/);
+    assert.match(read('server/seed-projects.js'), /No owner account found/);
     // The root seed is ESM: a bare require() would throw at runtime.
     assert.match(read('scripts/seed-projects.js'), /^import /m);
     assert.doesNotMatch(read('scripts/seed-projects.js'), /require\('bcryptjs'\)/);
-    assert.match(read('server/seed-projects.js'), /role: 'admin'/);
+    assert.match(read('server/seed-projects.js'), /role: 'owner'/);
 });
 
 check('the two login flows still read the owner credentials from the environment', () => {

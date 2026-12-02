@@ -249,7 +249,13 @@ exports.createReview = async (req, res) => {
             // (indexMaintenance.service.js drops the known one at boot).
             // Either way it is a data condition, not a server error — never
             // answer a submit with a 500.
-            console.warn('Create review blocked by unique index:', error?.message || error);
+            console.warn(
+                'Create review blocked by unique index (E11000):', error?.message || error,
+                '— the known stale index is reviews.property_1_user_1. It is dropped '
+                + 'automatically when the current code first connects (restart the '
+                + 'backend to apply the fix), or run db.reviews.dropIndex('
+                + '"property_1_user_1") now.'
+            );
             return res.status(409).json({
                 success: false,
                 message: 'This review was already recorded. Please try again later.'
@@ -388,6 +394,14 @@ exports.getReviewById = async (req, res) => {
 // Get public reviews (for portfolio display)
 exports.getPublicReviews = async (req, res) => {
     try {
+        // Every other reviews endpoint degrades to a clean 503 (no sample
+        // data) when the database is down; without this the public list
+        // threw a raw 500, so a DB blip looked like a dead review system.
+        if (!dbAvailable()) {
+            return reportUnavailable(res, 'Public reviews: database not connected', null, {
+                reviews: [], avgRating: 0, totalReviews: 0
+            });
+        }
         const { limit = 6, sortBy = 'createdAt', featured = false } = req.query;
         const safeSortBy = REVIEW_SORT_FIELDS.has(sortBy) ? sortBy : 'createdAt';
         const safeLimit = clampInt(limit, 6, 1, 50);

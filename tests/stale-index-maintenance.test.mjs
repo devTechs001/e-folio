@@ -106,6 +106,20 @@ check('createReview answers E11000 with 409, never 500', () => {
     assert.match(controller, /res\.status\(409\)/);
 });
 
+check('the public review list degrades to a clean 503 when the DB is down', () => {
+    // A database blip must not read as a dead review system: like every
+    // other reviews endpoint, the public list answers the standard 503
+    // ("temporarily unavailable", no sample data) instead of a raw 500.
+    const controller = readFileSync(path.join(root, 'server/controllers/reviews.controller.js'), 'utf8');
+    const fn = controller.slice(
+        controller.indexOf('exports.getPublicReviews'),
+        controller.indexOf('exports.getFeaturedReviews')
+    );
+    assert.ok(fn.length > 0, 'getPublicReviews must exist');
+    assert.match(fn, /if \(!dbAvailable\(\)\)/);
+    assert.match(fn, /reportUnavailable\(/);
+});
+
 // Run sequentially (top-level await is available in .mjs).
 let passed = 0;
 for (const [name, fn] of checks) {
