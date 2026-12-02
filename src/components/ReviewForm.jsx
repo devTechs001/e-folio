@@ -1,4 +1,17 @@
 // components/ReviewForm.jsx
+//
+// Phase 61 — themed "Leave a Review" modal. The site is fixed-dark and
+// theme-driven (Tailwind's dark-variant class is never applied, so the
+// component's old light-first markup — white surfaces, hardcoded gray
+// type colours, blue→purple gradient buttons — used to render as a
+// white, off-palette sheet over the dark page). This markup now uses only
+// the document
+// theme tokens set by ThemeContext: --surface-color (shells), --bgColor
+// (inputs/panels), --textColor / --text-secondary (type), --border-color
+// (dividers) and --mainColor (accents: progress fill, Next/Submit, links,
+// rings). Red stays for validation errors and green for the success state
+// (semantic colours, same policy as ReviewFloatingButton). Pinned by
+// tests/review-modal-theme.test.mjs.
 import React, { useState, useEffect, useRef } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { 
@@ -256,7 +269,7 @@ const StarRating = ({ value, onChange, size = 32, label = '' }) => {
         return (
             <div className="flex flex-col items-center space-y-2">
                 {label && (
-                    <span className="text-sm font-medium text-gray-600 dark:text-gray-400">
+                    <span className="text-sm font-medium text-[var(--text-secondary)]">
                         {label}
                     </span>
                 )}
@@ -268,7 +281,7 @@ const StarRating = ({ value, onChange, size = 32, label = '' }) => {
                             className={`transition-all duration-200 ${
                                 star <= displayValue 
                                     ? 'text-yellow-400 scale-110' 
-                                    : 'text-gray-300 dark:text-gray-600 hover:text-gray-400'
+                                    : 'text-[var(--text-secondary)] opacity-50 hover:opacity-80'
                             }`}
                             whileHover={{ scale: 1.2 }}
                             whileTap={{ scale: 0.9 }}
@@ -288,7 +301,7 @@ const StarRating = ({ value, onChange, size = 32, label = '' }) => {
                     <motion.div
                         initial={{ opacity: 0, y: -10 }}
                         animate={{ opacity: 1, y: 0 }}
-                        className="text-xs text-gray-500 dark:text-gray-400"
+                        className="text-xs text-[var(--text-secondary)]"
                     >
                         {value === 5 && 'Excellent!'}
                         {value === 4 && 'Great!'}
@@ -332,7 +345,7 @@ const StarRating = ({ value, onChange, size = 32, label = '' }) => {
                     initial={{ scale: 0.8, opacity: 0 }}
                     animate={{ scale: 1, opacity: 1 }}
                     transition={{ type: 'spring', damping: 20 }}
-                    className="bg-white dark:bg-gray-800 rounded-2xl p-10 text-center max-w-md shadow-2xl relative overflow-hidden"
+                    className="bg-[var(--surface-color)] rounded-2xl p-10 text-center max-w-md shadow-2xl relative overflow-hidden"
                 >
                     {/* Confetti effect */}
                     {[...Array(6)].map((_, i) => (
@@ -372,7 +385,7 @@ const StarRating = ({ value, onChange, size = 32, label = '' }) => {
                         initial={{ scale: 0 }}
                         animate={{ scale: 1, rotate: 360 }}
                         transition={{ delay: 0.2, type: 'spring' }}
-                        className="w-20 h-20 mx-auto mb-6 rounded-full bg-green-100 dark:bg-green-900/30 flex items-center justify-center"
+                        className="w-20 h-20 mx-auto mb-6 rounded-full bg-green-500/15 flex items-center justify-center"
                     >
                         <CheckCircle size={48} className="text-green-500" />
                     </motion.div>
@@ -380,7 +393,7 @@ const StarRating = ({ value, onChange, size = 32, label = '' }) => {
                         initial={{ y: 20, opacity: 0 }}
                         animate={{ y: 0, opacity: 1 }}
                         transition={{ delay: 0.3 }}
-                        className="text-3xl font-bold text-gray-900 dark:text-white mb-3"
+                        className="text-3xl font-bold text-[var(--textColor)] mb-3"
                     >
                         Thank You! 🎉
                     </motion.h2>
@@ -388,7 +401,7 @@ const StarRating = ({ value, onChange, size = 32, label = '' }) => {
                         initial={{ y: 20, opacity: 0 }}
                         animate={{ y: 0, opacity: 1 }}
                         transition={{ delay: 0.4 }}
-                        className="text-gray-600 dark:text-gray-400 mb-2"
+                        className="text-[var(--text-secondary)] mb-2"
                     >
                         Your review has been submitted successfully!
                     </motion.p>
@@ -396,7 +409,7 @@ const StarRating = ({ value, onChange, size = 32, label = '' }) => {
                         initial={{ y: 20, opacity: 0 }}
                         animate={{ y: 0, opacity: 1 }}
                         transition={{ delay: 0.5 }}
-                        className="text-sm text-gray-500 dark:text-gray-500"
+                        className="text-sm text-[var(--text-secondary)]"
                     >
                         It will be published after moderation.
                     </motion.p>
@@ -419,34 +432,34 @@ const StarRating = ({ value, onChange, size = 32, label = '' }) => {
                     animate={{ scale: 1, y: 0 }}
                     exit={{ scale: 0.9, y: 20 }}
                     onClick={(e) => e.stopPropagation()}
-                    className="bg-white dark:bg-gray-800 rounded-2xl w-full max-w-2xl shadow-2xl border border-gray-200 dark:border-gray-700 my-8"
+                    className="bg-[var(--surface-color)] rounded-2xl w-full max-w-2xl shadow-2xl border border-[var(--border-color)] my-8"
                 >
                     {/* Header */}
-                    <div className="flex items-center justify-between p-6 border-b border-gray-200 dark:border-gray-700">
+                    <div className="flex items-center justify-between p-6 border-b border-[var(--border-color)]">
                         <div>
-                            <h2 className="text-2xl font-bold text-gray-900 dark:text-white flex items-center gap-2">
+                            <h2 className="text-2xl font-bold text-[var(--textColor)] flex items-center gap-2">
                                 <Sparkles className="text-yellow-500" size={24} />
                                 Leave a Review
                             </h2>
-                            <p className="text-sm text-gray-600 dark:text-gray-400 mt-1">
+                            <p className="text-sm text-[var(--text-secondary)] mt-1">
                                 Step {currentStep} of {totalSteps}: {getStepTitle(currentStep)}
                             </p>
                         </div>
                         <button
                             onClick={onClose}
-                            className="p-2 hover:bg-gray-100 dark:hover:bg-gray-700 rounded-lg transition-colors"
+                            className="p-2 hover:bg-[var(--bgColor)] rounded-lg transition-colors"
                         >
-                            <X size={24} className="text-gray-600 dark:text-gray-400" />
+                            <X size={24} className="text-[var(--text-secondary)]" />
                         </button>
                     </div>
 
                     {/* Progress Bar */}
                     <div className="px-6 pt-4">
-                        <div className="h-2 bg-gray-200 dark:bg-gray-700 rounded-full overflow-hidden">
+                        <div className="h-2 bg-[var(--bgColor)] rounded-full overflow-hidden">
                             <motion.div
                                 initial={{ width: 0 }}
                                 animate={{ width: `${(currentStep / totalSteps) * 100}%` }}
-                                className="h-full bg-gradient-to-r from-blue-500 to-purple-600"
+                                className="h-full bg-[var(--mainColor)]"
                             />
                         </div>
                     </div>
@@ -466,7 +479,7 @@ const StarRating = ({ value, onChange, size = 32, label = '' }) => {
                                     {/* Name & Email */}
                                     <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                                         <div>
-                                            <label className="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-2">
+                                            <label className="block text-sm font-semibold text-[var(--text-secondary)] mb-2">
                                                 <User size={16} className="inline mr-1" />
                                                 Your Name *
                                             </label>
@@ -475,10 +488,10 @@ const StarRating = ({ value, onChange, size = 32, label = '' }) => {
                                                 value={formData.name}
                                                 onChange={(e) => handleFieldChange('name', e.target.value)}
                                                 onBlur={() => handleBlur('name')}
-                                                className={`w-full px-4 py-3 bg-gray-50 dark:bg-gray-900 border rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500 dark:text-white transition-all ${
+                                                className={`w-full px-4 py-3 bg-[var(--bgColor)] border-[var(--border-color)] rounded-xl focus:outline-none focus:ring-2 focus:ring-[var(--mainColor)] transition-all ${
                                                     errors.name && touched.name
                                                         ? 'border-red-500'
-                                                        : 'border-gray-200 dark:border-gray-700'
+                                                        : 'border-[var(--border-color)]'
                                                 }`}
                                                 placeholder="John Doe"
                                             />
@@ -491,7 +504,7 @@ const StarRating = ({ value, onChange, size = 32, label = '' }) => {
                                         </div>
 
                                         <div>
-                                            <label className="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-2">
+                                            <label className="block text-sm font-semibold text-[var(--text-secondary)] mb-2">
                                                 <Mail size={16} className="inline mr-1" />
                                                 Email (Optional)
                                             </label>
@@ -500,10 +513,10 @@ const StarRating = ({ value, onChange, size = 32, label = '' }) => {
                                                 value={formData.email}
                                                 onChange={(e) => handleFieldChange('email', e.target.value)}
                                                 onBlur={() => handleBlur('email')}
-                                                className={`w-full px-4 py-3 bg-gray-50 dark:bg-gray-900 border rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500 dark:text-white transition-all ${
+                                                className={`w-full px-4 py-3 bg-[var(--bgColor)] border-[var(--border-color)] rounded-xl focus:outline-none focus:ring-2 focus:ring-[var(--mainColor)] transition-all ${
                                                     errors.email && touched.email
                                                         ? 'border-red-500'
-                                                        : 'border-gray-200 dark:border-gray-700'
+                                                        : 'border-[var(--border-color)]'
                                                 }`}
                                                 placeholder="john@example.com"
                                             />
@@ -518,11 +531,11 @@ const StarRating = ({ value, onChange, size = 32, label = '' }) => {
 
                                     {/* Overall Rating */}
                                     <div>
-                                        <label className="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-3">
+                                        <label className="block text-sm font-semibold text-[var(--text-secondary)] mb-3">
                                             <Award size={16} className="inline mr-1" />
                                             Overall Rating *
                                         </label>
-                                        <div className="flex flex-col items-center justify-center p-6 bg-gray-50 dark:bg-gray-900 rounded-xl border border-gray-200 dark:border-gray-700">
+                                        <div className="flex flex-col items-center justify-center p-6 bg-[var(--bgColor)] rounded-xl border border-[var(--border-color)]">
                                             <StarRating
                                                 value={formData.rating}
                                                 onChange={(rating) => handleFieldChange('rating', rating)}
@@ -532,7 +545,7 @@ const StarRating = ({ value, onChange, size = 32, label = '' }) => {
                                                 <motion.p
                                                     initial={{ opacity: 0, y: 10 }}
                                                     animate={{ opacity: 1, y: 0 }}
-                                                    className="mt-3 text-sm font-medium text-gray-700 dark:text-gray-300"
+                                                    className="mt-3 text-sm font-medium text-[var(--text-secondary)]"
                                                 >
                                                     {formData.rating === 5 && '🎉 Excellent!'}
                                                     {formData.rating === 4 && '😊 Great!'}
@@ -551,16 +564,16 @@ const StarRating = ({ value, onChange, size = 32, label = '' }) => {
                                     </div>
 
                                     {/* Recommend */}
-                                    <div className="flex items-center gap-3 p-4 bg-blue-50 dark:bg-blue-900/20 rounded-xl border border-blue-200 dark:border-blue-800">
+                                    <div className="flex items-center gap-3 p-4 bg-[var(--mainColor)]/10 rounded-xl border border-[var(--mainColor)]/30">
                                         <input
                                             type="checkbox"
                                             id="recommend"
                                             checked={formData.recommend}
                                             onChange={(e) => handleFieldChange('recommend', e.target.checked)}
-                                            className="w-5 h-5 text-blue-600 bg-gray-100 border-gray-300 rounded focus:ring-blue-500"
+                                            className="w-5 h-5 accent-[var(--mainColor)] rounded focus:outline-none"
                                         />
-                                        <label htmlFor="recommend" className="text-sm font-medium text-gray-700 dark:text-gray-300 cursor-pointer flex items-center gap-2">
-                                            <ThumbsUp size={16} className="text-blue-600" />
+                                        <label htmlFor="recommend" className="text-sm font-medium text-[var(--text-secondary)] cursor-pointer flex items-center gap-2">
+                                            <ThumbsUp size={16} className="text-[var(--mainColor)]" />
                                             I would recommend this to others
                                         </label>
                                     </div>
@@ -578,7 +591,7 @@ const StarRating = ({ value, onChange, size = 32, label = '' }) => {
                                 >
                                     {/* Title */}
                                     <div>
-                                        <label className="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-2">
+                                        <label className="block text-sm font-semibold text-[var(--text-secondary)] mb-2">
                                             <MessageSquare size={16} className="inline mr-1" />
                                             Review Title
                                         </label>
@@ -586,7 +599,7 @@ const StarRating = ({ value, onChange, size = 32, label = '' }) => {
                                             type="text"
                                             value={formData.title}
                                             onChange={(e) => handleFieldChange('title', e.target.value)}
-                                            className="w-full px-4 py-3 bg-gray-50 dark:bg-gray-900 border border-gray-200 dark:border-gray-700 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500 dark:text-white"
+                                            className="w-full px-4 py-3 bg-[var(--bgColor)] border border-[var(--border-color)] rounded-xl focus:outline-none focus:ring-2 focus:ring-[var(--mainColor)]"
                                             placeholder="Sum up your experience in a few words"
                                         />
                                     </div>
@@ -594,29 +607,29 @@ const StarRating = ({ value, onChange, size = 32, label = '' }) => {
                                     {/* Comment */}
                                     <div>
                                         <div className="flex items-center justify-between mb-2">
-                                            <label className="block text-sm font-semibold text-gray-700 dark:text-gray-300">
+                                            <label className="block text-sm font-semibold text-[var(--text-secondary)]">
                                                 <FileText size={16} className="inline mr-1" />
                                                 Your Review *
                                             </label>
                                             <button
                                                 type="button"
                                                 onClick={() => setShowEmojiPicker(!showEmojiPicker)}
-                                                className="p-1 hover:bg-gray-100 dark:hover:bg-gray-700 rounded transition-colors"
+                                                className="p-1 hover:bg-[var(--bgColor)] rounded transition-colors"
                                             >
-                                                <Smile size={18} className="text-gray-600 dark:text-gray-400" />
+                                                <Smile size={18} className="text-[var(--text-secondary)]" />
                                             </button>
                                         </div>
 
                                         {/* Emoji Picker */}
                                         {showEmojiPicker && (
-                                            <div className="mb-2 p-3 bg-gray-50 dark:bg-gray-900 rounded-lg border border-gray-200 dark:border-gray-700">
+                                            <div className="mb-2 p-3 bg-[var(--bgColor)] rounded-lg border border-[var(--border-color)]">
                                                 <div className="flex flex-wrap gap-2">
                                                     {emojis.map(emoji => (
                                                         <button
                                                             key={emoji}
                                                             type="button"
                                                             onClick={() => insertEmoji(emoji)}
-                                                            className="text-2xl hover:bg-gray-200 dark:hover:bg-gray-700 rounded p-2 transition-colors"
+                                                            className="text-2xl hover:bg-[var(--bgColor)] rounded p-2 transition-colors"
                                                         >
                                                             {emoji}
                                                         </button>
@@ -630,10 +643,10 @@ const StarRating = ({ value, onChange, size = 32, label = '' }) => {
                                             onChange={(e) => handleFieldChange('comment', e.target.value)}
                                             onBlur={() => handleBlur('comment')}
                                             rows={6}
-                                            className={`w-full px-4 py-3 bg-gray-50 dark:bg-gray-900 border rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500 dark:text-white resize-none transition-all ${
+                                            className={`w-full px-4 py-3 bg-[var(--bgColor)] border-[var(--border-color)] rounded-xl focus:outline-none focus:ring-2 focus:ring-[var(--mainColor)] resize-none transition-all ${
                                                 errors.comment && touched.comment
                                                     ? 'border-red-500'
-                                                    : 'border-gray-200 dark:border-gray-700'
+                                                    : 'border-[var(--border-color)]'
                                             }`}
                                             placeholder="Share your detailed thoughts about the portfolio... What did you like? What could be improved?"
                                         />
@@ -644,14 +657,14 @@ const StarRating = ({ value, onChange, size = 32, label = '' }) => {
                                                     {errors.comment}
                                                 </p>
                                             ) : (
-                                                <p className="text-sm text-gray-500 dark:text-gray-400">
+                                                <p className="text-sm text-[var(--text-secondary)]">
                                                     Minimum 10 characters
                                                 </p>
                                             )}
                                             <span className={`text-sm ${
                                                 formData.comment.length > 1000 
                                                     ? 'text-red-500' 
-                                                    : 'text-gray-500 dark:text-gray-400'
+                                                    : 'text-[var(--text-secondary)]'
                                             }`}>
                                                 {formData.comment.length}/1000
                                             </span>
@@ -660,11 +673,11 @@ const StarRating = ({ value, onChange, size = 32, label = '' }) => {
 
                                     {/* File Upload */}
                                     <div>
-                                        <label className="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-2">
+                                        <label className="block text-sm font-semibold text-[var(--text-secondary)] mb-2">
                                             <ImageIcon size={16} className="inline mr-1" />
                                             Attachments (Optional)
                                         </label>
-                                        <div className="border-2 border-dashed border-gray-300 dark:border-gray-700 rounded-xl p-6 text-center hover:border-blue-500 transition-colors">
+                                        <div className="border-2 border-dashed border-[var(--border-color)] rounded-xl p-6 text-center hover:border-[var(--mainColor)] transition-colors">
                                             <input
                                                 ref={fileInputRef}
                                                 type="file"
@@ -673,15 +686,15 @@ const StarRating = ({ value, onChange, size = 32, label = '' }) => {
                                                 onChange={(e) => handleFileUpload(e.target.files)}
                                                 className="hidden"
                                             />
-                                            <Upload size={32} className="mx-auto mb-2 text-gray-400" />
+                                            <Upload size={32} className="mx-auto mb-2 text-[var(--text-secondary)]" />
                                             <button
                                                 type="button"
                                                 onClick={() => fileInputRef.current?.click()}
-                                                className="text-blue-600 dark:text-blue-400 hover:underline font-medium"
+                                                className="text-[var(--mainColor)] hover:underline font-medium"
                                             >
                                                 Click to upload images
                                             </button>
-                                            <p className="text-sm text-gray-500 dark:text-gray-400 mt-1">
+                                            <p className="text-sm text-[var(--text-secondary)] mt-1">
                                                 PNG, JPG, GIF up to 5MB
                                             </p>
                                         </div>
@@ -690,12 +703,12 @@ const StarRating = ({ value, onChange, size = 32, label = '' }) => {
                                         {Object.entries(uploadProgress).map(([fileName, progress]) => (
                                             <div key={fileName} className="mt-3">
                                                 <div className="flex items-center justify-between text-sm mb-1">
-                                                    <span className="text-gray-700 dark:text-gray-300">{fileName}</span>
-                                                    <span className="text-blue-600 dark:text-blue-400">{progress}%</span>
+                                                    <span className="text-[var(--text-secondary)]">{fileName}</span>
+                                                    <span className="text-[var(--mainColor)]">{progress}%</span>
                                                 </div>
-                                                <div className="h-2 bg-gray-200 dark:bg-gray-700 rounded-full overflow-hidden">
+                                                <div className="h-2 bg-[var(--bgColor)] rounded-full overflow-hidden">
                                                     <div 
-                                                        className="h-full bg-blue-600 transition-all duration-300"
+                                                        className="h-full bg-[var(--mainColor)] transition-all duration-300"
                                                         style={{ width: `${progress}%` }}
                                                     />
                                                 </div>
@@ -708,15 +721,15 @@ const StarRating = ({ value, onChange, size = 32, label = '' }) => {
                                                 {attachments.map((file, index) => (
                                                     <div
                                                         key={index}
-                                                        className="flex items-center justify-between p-3 bg-gray-50 dark:bg-gray-900 rounded-lg"
+                                                        className="flex items-center justify-between p-3 bg-[var(--bgColor)] rounded-lg"
                                                     >
                                                         <div className="flex items-center gap-3">
-                                                            <ImageIcon size={20} className="text-blue-600" />
+                                                            <ImageIcon size={20} className="text-[var(--mainColor)]" />
                                                             <div>
-                                                                <p className="text-sm font-medium text-gray-900 dark:text-white">
+                                                                <p className="text-sm font-medium text-[var(--textColor)]">
                                                                     {file.name}
                                                                 </p>
-                                                                <p className="text-xs text-gray-500 dark:text-gray-400">
+                                                                <p className="text-xs text-[var(--text-secondary)]">
                                                                     {formatFileSize(file.size)}
                                                                 </p>
                                                             </div>
@@ -724,7 +737,7 @@ const StarRating = ({ value, onChange, size = 32, label = '' }) => {
                                                         <button
                                                             type="button"
                                                             onClick={() => removeAttachment(index)}
-                                                            className="p-1 hover:bg-red-100 dark:hover:bg-red-900/20 rounded transition-colors"
+                                                            className="p-1 hover:bg-red-500/10 rounded transition-colors"
                                                         >
                                                             <Trash2 size={16} className="text-red-600" />
                                                         </button>
@@ -746,25 +759,25 @@ const StarRating = ({ value, onChange, size = 32, label = '' }) => {
                                     className="space-y-6"
                                 >
                                     <div>
-                                        <label className="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-4">
+                                        <label className="block text-sm font-semibold text-[var(--text-secondary)] mb-4">
                                             <Zap size={16} className="inline mr-1" />
                                             Detailed Ratings (Optional)
                                         </label>
-                                        <p className="text-sm text-gray-600 dark:text-gray-400 mb-4">
+                                        <p className="text-sm text-[var(--text-secondary)] mb-4">
                                             Help us improve by rating specific aspects
                                         </p>
                                         <div className="space-y-4">
                                             {Object.entries(formData.categories).map(([category, value]) => (
                                                 <div
                                                     key={category}
-                                                    className="p-4 bg-gray-50 dark:bg-gray-900 rounded-xl border border-gray-200 dark:border-gray-700"
+                                                    className="p-4 bg-[var(--bgColor)] rounded-xl border border-[var(--border-color)]"
                                                 >
                                                     <div className="flex items-center justify-between mb-3">
-                                                        <span className="text-sm font-semibold text-gray-900 dark:text-white capitalize">
+                                                        <span className="text-sm font-semibold text-[var(--textColor)] capitalize">
                                                             {category}
                                                         </span>
                                                         {value > 0 && (
-                                                            <span className="text-sm text-gray-600 dark:text-gray-400">
+                                                            <span className="text-sm text-[var(--text-secondary)]">
                                                                 {value}/5
                                                             </span>
                                                         )}
@@ -783,24 +796,24 @@ const StarRating = ({ value, onChange, size = 32, label = '' }) => {
                                     </div>
 
                                     {/* Review Summary */}
-                                    <div className="p-4 bg-gradient-to-r from-blue-50 to-purple-50 dark:from-blue-900/20 dark:to-purple-900/20 rounded-xl border border-blue-200 dark:border-blue-800">
-                                        <h4 className="text-sm font-semibold text-gray-900 dark:text-white mb-3 flex items-center gap-2">
+                                    <div className="p-4 bg-[var(--mainColor)]/10 rounded-xl border border-[var(--mainColor)]/30">
+                                        <h4 className="text-sm font-semibold text-[var(--textColor)] mb-3 flex items-center gap-2">
                                             <Heart className="text-red-500" size={16} />
                                             Review Summary
                                         </h4>
                                         <div className="space-y-2 text-sm">
-                                            <p className="text-gray-700 dark:text-gray-300">
+                                            <p className="text-[var(--text-secondary)]">
                                                 <strong>Name:</strong> {formData.name}
                                             </p>
-                                            <p className="text-gray-700 dark:text-gray-300">
+                                            <p className="text-[var(--text-secondary)]">
                                                 <strong>Rating:</strong> {'⭐'.repeat(formData.rating)}
                                             </p>
                                             {formData.title && (
-                                                <p className="text-gray-700 dark:text-gray-300">
+                                                <p className="text-[var(--text-secondary)]">
                                                     <strong>Title:</strong> {formData.title}
                                                 </p>
                                             )}
-                                            <p className="text-gray-700 dark:text-gray-300">
+                                            <p className="text-[var(--text-secondary)]">
                                                 <strong>Review:</strong> {formData.comment.substring(0, 100)}
                                                 {formData.comment.length > 100 && '...'}
                                             </p>
@@ -811,12 +824,12 @@ const StarRating = ({ value, onChange, size = 32, label = '' }) => {
                         </AnimatePresence>
 
                         {/* Navigation Buttons */}
-                        <div className="flex items-center justify-between mt-8 pt-6 border-t border-gray-200 dark:border-gray-700">
+                        <div className="flex items-center justify-between mt-8 pt-6 border-t border-[var(--border-color)]">
                             <button
                                 type="button"
                                 onClick={handleBack}
                                 disabled={currentStep === 1}
-                                className="px-6 py-3 bg-gray-100 dark:bg-gray-700 hover:bg-gray-200 dark:hover:bg-gray-600 disabled:opacity-50 disabled:cursor-not-allowed text-gray-700 dark:text-gray-300 rounded-xl font-semibold transition-all"
+                                className="px-6 py-3 bg-[var(--bgColor)] hover:bg-[var(--bgColor)]/70 disabled:opacity-50 disabled:cursor-not-allowed text-[var(--text-secondary)] hover:text-[var(--textColor)] rounded-xl font-semibold transition-all"
                             >
                                 Back
                             </button>
@@ -825,7 +838,7 @@ const StarRating = ({ value, onChange, size = 32, label = '' }) => {
                                 <button
                                     type="button"
                                     onClick={handleNext}
-                                    className="px-6 py-3 bg-gradient-to-r from-blue-500 to-purple-600 hover:from-blue-600 hover:to-purple-700 text-white rounded-xl font-semibold shadow-lg hover:shadow-xl transition-all"
+                                    className="px-6 py-3 bg-[var(--mainColor)] text-black hover:brightness-110 rounded-xl font-semibold shadow-lg hover:shadow-xl transition-all"
                                 >
                                     Next Step
                                 </button>
@@ -833,12 +846,12 @@ const StarRating = ({ value, onChange, size = 32, label = '' }) => {
                                 <button
                                     type="submit"
                                     disabled={submitting}
-                                    className="flex items-center gap-2 px-8 py-3 bg-gradient-to-r from-green-500 to-green-600 hover:from-green-600 hover:to-green-700 text-white rounded-xl font-semibold shadow-lg hover:shadow-xl transition-all disabled:opacity-50 disabled:cursor-not-allowed"
+                                    className="flex items-center gap-2 px-8 py-3 bg-[var(--mainColor)] text-black hover:brightness-110 rounded-xl font-semibold shadow-lg hover:shadow-xl transition-all disabled:opacity-50 disabled:cursor-not-allowed"
                                 >
                                     {submitting ? (
                                         <>
                                             <motion.div
-                                                className="w-5 h-5 border-2 border-white border-t-transparent rounded-full"
+                                                className="w-5 h-5 border-2 border-black border-t-transparent rounded-full"
                                                 animate={{ rotate: 360 }}
                                                 transition={{ duration: 1, repeat: Infinity, ease: "linear" }}
                                             />

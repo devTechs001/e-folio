@@ -1,6 +1,5 @@
 // services/ExportService.js
 const { Parser } = require('@json2csv/plainjs');
-const PDFDocument = require('pdfkit');
 const TrackingSession = require('../models/TrackingSession');
 const AdvancedFilters = require('../utils/advancedFilters');
 
@@ -144,8 +143,22 @@ class ExportService {
 
     /**
      * Export to PDF
+     *
+     * pdfkit is required lazily (Phase 61) — the same rule as exceljs above:
+     * it is an optional, heavyweight dependency and it must NEVER sit on the
+     * server's startup require chain. The backend runs on Node 18, which
+     * cannot require() ESM-only packages; a module-level load of pdfkit
+     * crashed the whole process at boot in production (fontkit went ESM-only
+     * in the 0.21 line). pdfkit is pinned to 0.15.2 + fontkit 1.9.0 (both
+     * CJS-safe) and loaded only when a PDF is actually generated.
      */
     async exportToPDF(sessions) {
+        let PDFDocument;
+        try {
+            PDFDocument = require('pdfkit');
+        } catch (e) {
+            throw new Error('PDF export is not available on this server (pdfkit could not be loaded)');
+        }
         return new Promise((resolve, reject) => {
             const doc = new PDFDocument({ margin: 50 });
             const buffers = [];
