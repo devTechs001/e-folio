@@ -60,7 +60,10 @@ check('Lab page reads its OWN endpoint, plus skills and hobbies', () => {
     assert.match(src, /loadPublicSection\('skills'\)/);
     assert.match(src, /loadPublicSection\('interests'\)/);
     const loader = read('src/services/publicContent.js');
-    assert.match(loader, /\/public\/lab\?limit=100/);
+    // Phase 58: the Lab router is mounted at /api/lab, so the public grid is
+    // /api/lab/public. The previous /api/public/lab pin 404'd on every page
+    // load (the public Lab section silently fell back to its snapshot).
+    assert.match(loader, /\/lab\/public\?limit=100/);
     assert.match(loader, /\/public\/skills/);
     assert.match(loader, /\/public\/interests/);
     assert.match(src, /setDataStatus/);

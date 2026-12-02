@@ -242,6 +242,19 @@ exports.createReview = async (req, res) => {
             }))
         ]);
     } catch (error) {
+        if (error && error.code === 11000) {
+            // Unique-index collision. Today's duplicate protection is the
+            // 24h same-email check above, so a collision here means a stale
+            // unique index from an older schema is still in the database
+            // (indexMaintenance.service.js drops the known one at boot).
+            // Either way it is a data condition, not a server error — never
+            // answer a submit with a 500.
+            console.warn('Create review blocked by unique index:', error?.message || error);
+            return res.status(409).json({
+                success: false,
+                message: 'This review was already recorded. Please try again later.'
+            });
+        }
         console.error('Create review error:', error?.message || error);
         res.status(500).json({ success: false, message: 'Failed to submit review' });
     }

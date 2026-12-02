@@ -33,6 +33,7 @@ const security = require('./config/security');
 const { apiLimiter } = require('./middleware/rateLimitMiddleware');
 const { registerTrackingRealtime } = require('./socket/tracking.handler');
 const { registerNotificationsRealtime } = require('./socket/notifications.handler');
+const { dropStaleIndexes } = require('./services/indexMaintenance.service');
 
 // Import routes
 const authRoutes = require('./routes/auth.routes');
@@ -333,6 +334,9 @@ const attemptDbConnection = async (attempt = 1) => {
     }
     dbConnected = true;
     console.log(`✅ Database ready (attempt ${attempt})`);
+    // Drop indexes that an older schema version left behind (self-logged,
+    // never fatal) — see services/indexMaintenance.service.js.
+    void dropStaleIndexes();
     await runAutoSeeds();
 };
 attemptDbConnection();

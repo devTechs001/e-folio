@@ -15,7 +15,11 @@ export const PUBLIC_ENDPOINTS = Object.freeze({
     projects: '/public/projects?status=all&limit=100',
     // Phase 42: the Lab is its own module backed by its own collection. It has
     // a dedicated endpoint and never reads the projects feed.
-    lab: '/public/lab?limit=100',
+    // Phase 58: the Lab router is mounted at /api/lab (server/routes/
+    // lab.routes.js), so the public grid is /api/lab/public. The old
+    // /api/public/lab mapping 404'd on every page load — the public Lab
+    // section silently rendered its snapshot fallback.
+    lab: '/lab/public?limit=100',
     skills: '/public/skills',
     interests: '/public/interests',
     education: '/public/education',

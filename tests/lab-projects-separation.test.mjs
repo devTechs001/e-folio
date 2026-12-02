@@ -135,7 +135,9 @@ check('the public Lab page reads its own endpoint', () => {
     assert.doesNotMatch(code(src), /loadPublicSection\('projects'/);
     assert.doesNotMatch(code(src), /isLabExperiment/);
     const loader = read('src/services/publicContent.js');
-    assert.match(loader, /lab: '\/public\/lab\?limit=100'/);
+    // Phase 58: /api/lab/public — the router is mounted at /api/lab. The old
+    // /api/public/lab mapping 404'd on every load; pin the corrected path.
+    assert.match(loader, /lab: '\/lab\/public\?limit=100'/);
     assert.match(loader, /lab: 'experiments'/);
 });
 

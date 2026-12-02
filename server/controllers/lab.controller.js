@@ -38,7 +38,7 @@ const slugify = value => String(value || '')
     .slice(0, 80);
 
 /**
- * GET /api/public/lab
+ * GET /api/lab/public
  * Public experiment grid. Only published, non-hidden records.
  */
 exports.getPublicLabEntries = async (req, res) => {

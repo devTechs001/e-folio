@@ -204,6 +204,25 @@ function collectFrontendCalls() {
             add(m[1].replace(/^\/api/, ''), methodMatch ? methodMatch[1].toUpperCase() : 'GET');
         }
 
+        // Endpoint maps: object entries whose value is a relative API path
+        // that is handed to request() through a variable, e.g. the
+        // PUBLIC_ENDPOINTS table (`lab: '/lab/public?limit=100'`). The other
+        // collectors only see paths at the call site or with a literal
+        // `/api/` prefix, so map values were invisible — /api/public/lab
+        // 404'd on every page load without the audit ever seeing the call
+        // (Phase 58). Scoped to the API client layer (src/services): pages
+        // and components carry React Router `path:`/`to:` strings that would
+        // drown the signal. The `(?!\/)` keeps protocol-relative URLs out,
+        // and the 'literal' origin reuses the implied-GET dedup rule below.
+        if (rel.startsWith('src/services/')) {
+            const mapRe = /[\w$]+\s*:\s*['"`](\/(?!\/)[A-Za-z0-9_\-./$:{}]*(?:\?[^'"`]*)?)['"`]/g;
+            // Endpoint values are route paths, never files: skip static-asset
+            // extensions (image fallbacks like { url: '/placeholder.jpg' }
+            // are served from public/, not the /api router).
+            const isAsset = value => /\.(jpe?g|png|gif|webp|svg|avif|ico|mp4|webm|mp3|css|woff2?|ttf)$/i.test(value);
+            while ((m = mapRe.exec(source)) !== null) if (!isAsset(m[1])) add(m[1], 'GET', 'literal');
+        }
+
         // Any other literal /api/... reference (documentation-style usage).
         const literalRe = /['"`](\/api\/[A-Za-z0-9_/.:${}-]+)['"`]/g;
         while ((m = literalRe.exec(source)) !== null) add(m[1].replace(/^\/api/, ''), 'GET', 'literal');
