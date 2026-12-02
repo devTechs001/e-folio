@@ -4263,6 +4263,17 @@ been observed rendering or printed.
     endpoint tables placed in pages or components remain invisible (whole
     repo scope is unusable while React Router `path:`/`to:` strings
     exist). Wider coverage would need a key-name or file allow-list.
+94. Phase 59: the "CI/CD Pipeline" frontend job still failed on the push
+    to main after the Phase 56 lockfile fix (run completed in ~1m07s).
+    CI job logs are not fetchable from this sandbox, so the failing step
+    remains unconfirmed. Investigate from a machine that can read Actions
+    logs (or add `npm ci --loglevel=verbose` output capture).
+95. Phase 59: the owner's frontend deploy workflows ("Deploy to GitHub
+    Pages", "Deploy Frontend to Multiple Platforms", and friends) fail on
+    every merge — pre-existing pattern. If production traffic is served
+    from those deploys, the public site lags main (stale reviews page,
+    stale Lab mapping). Owner to check a failed run's log; fix belongs in
+    those workflows, not in `ci-cd.yml`.
 
 ## 3ax. Phases 51–52 — verified CV downloads, and type that fits the root
 
@@ -4908,3 +4919,71 @@ smoke, Vite build 20.81s, PWA); `check-endpoint-parity.js --strict`
 — the maintenance logic is unit-tested against an injected fake db), and
 the rendered Lab grid (no browser). No push, PR or merge was requested or
 made for this phase; PR #4 remains open and untouched.
+
+## 3be. Phase 59 — "the review system not working": verification, runtime diagnosis, hardening
+
+Owner report, right after the Phase 58 merge: **the review system not
+working.**
+
+### Verification first (all consistent)
+
+- The Phase 58 fix (stale-index self-heal + 409 guard + Lab endpoint) is
+  in this branch's base (`f43d18c`).
+- **The Render backend deploy ran and succeeded after the Phase 58 merge**
+  (run 46831132849, "Deploy Backend to Render", 11s) — the production
+  backend is on the new code, and its database was healed at boot.
+- The full flow was traced end-to-end in code and is coherent:
+  `POST /reviews/submit` (anonymous, rate-limited) → stored `pending` →
+  owner moderates via `POST /reviews/:id/approve` (owner-only) → public
+  list shows **approved + isPublic only** → live refresh over the
+  `review:changed` socket event. The outbox surfaces 400/409 messages
+  verbatim and queues only genuine network failures. No broken endpoint
+  or event name remains in the chain.
+- The stack the owner tests is **not in this environment** (no :5000
+  here) — it runs on their machine.
+
+### Diagnosis: the fix needs the running process, plus two design facts
+
+1. **The fix only takes effect in a process running the new code.** The
+   Render backend redeployed itself (above). A **local** backend started
+   before Phase 58 still runs the old code with the old unique index in
+   its database: pull, then **restart the backend** — the stale index is
+   dropped on the first connection of the new process (or
+   `db.reviews.dropIndex("property_1_user_1")` for immediate effect).
+2. **A submitted review is `pending` by design.** The public page shows
+   approved reviews only — until the owner approves it in Dashboard →
+   Reviews (pending filter), a fresh submission is invisible publicly.
+   That silence is moderation, not a failure.
+3. **The 24h same-email duplicate guard** answers a repeat test
+   submission with 400 "You have already submitted a review recently" —
+   also by design; use a different email when testing.
+
+### Real gap fixed this phase
+
+`getPublicReviews` was the **only** reviews endpoint without the
+`dbAvailable()` guard every sibling has — a database blip produced a raw
+500, so the public list looked like a dead review system. It now answers
+the standard clean 503 ("temporarily unavailable", `meta.populated:
+false`, no sample data). Also: the E11000 server log is now actionable —
+it names the stale index, the auto-heal path (restart the backend), and
+the exact `dropIndex` command. Regression check added.
+
+### Also observed (owner's workflows, outside this phase's scope)
+
+The frontend deploy workflows — "Deploy to GitHub Pages" (three failing
+runs on the Phase 58 merge alone), "Deploy Frontend to Multiple
+Platforms", and the CI/CD frontend job — have failed on **every** merge,
+pre-existing. If the public site is served from those deploys, visitors
+(and the owner testing there) are seeing a **stale frontend** — with the
+old white reviews page and the old Lab mapping — even though main has
+the fixes. Their Actions logs are not fetchable from this sandbox; the
+owner should check the failed step on the next run (backlog 95).
+
+### Gates
+
+`node --check` clean; `stale-index-maintenance` **8/8** (incl. the new
+503-guard check); full `npm run check` exit 0 (build 23.32s, PWA);
+`check-endpoint-parity --strict` exit 0. Not verified: the owner's local
+runtime and the rendered pages (no browser/DB in this environment). No
+push, PR or merge was requested for this phase; PR #4 remains open and
+untouched.
