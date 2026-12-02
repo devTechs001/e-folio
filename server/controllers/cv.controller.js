@@ -231,8 +231,27 @@ exports.deleteVersion = async (req, res) => {
   }
 };
 
+/**
+ * Phase 51 — may this account export a CV?
+ *
+ * Mirrors `src/utils/cvAccess.js` exactly. The client uses its copy to disable
+ * the buttons, but the button state is not the boundary: this is. The owner
+ * always may, everyone else needs account-level verification.
+ */
+const canDownloadCv = user => {
+  if (!user) return false;
+  if (String(user.role || '').toLowerCase() === 'owner') return true;
+  return user.cvVerified === true;
+};
+
 exports.exportCV = async (req, res) => {
   try {
+    if (!canDownloadCv(req.user)) {
+      return res.status(403).json({
+        success: false,
+        message: 'CV downloads are available to verified accounts. Ask the owner to verify yours.'
+      });
+    }
     const { format } = req.params;
     const cv = await CurriculumVitae.findOne({ userId: req.user._id });
     if (!cv) {

@@ -35,7 +35,8 @@ check('"Download as PDF" exports the CV on screen, not a bundled file', () => {
     // It is now an action that prints the rendered document.
     assert.match(src, /const downloadAsPdf = \(\) =>/);
     assert.match(src, /window\.print\(\)/);
-    assert.match(src, /<button onClick=\{downloadAsPdf\} className="download-btn pdf-btn">/);
+    assert.match(src, /onClick=\{downloadAsPdf\}/);
+    assert.match(src, /className="download-btn pdf-btn"/);
     assert.match(src, /Print \/ Save as PDF/);
 });
 

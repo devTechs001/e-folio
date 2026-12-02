@@ -6,7 +6,7 @@ import apiService from '../../services/api.service';
 import DashboardLayout from './DashboardLayout';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
-  Users, Search, Shield, Ban, CheckCircle, Trash2, RefreshCw,
+  Users, Search, Shield, Ban, CheckCircle, Trash2, RefreshCw, FileCheck,
   Settings, Clock, Activity, Mail, Calendar, AlertTriangle, Loader2,
   UserCheck, UserX, Globe, Database, Lock, Unlock, UserPlus, UserMinus,
   ChevronLeft, ChevronRight, BarChart3, LogIn, Filter, HeartPulse,
@@ -134,6 +134,24 @@ const AdminPanel = () => {
     } catch (err) { showError('Failed to update user status'); }
   };
 
+  /**
+   * Phase 51 — grant or revoke CV download verification.
+   *
+   * Owner-only, and enforced by the router, not by hiding this button. The
+   * server also refuses an owner verifying their own account.
+   */
+  const toggleCvVerification = async (userId, currentStatus) => {
+    try {
+      const res = await apiService.request(`/admin/users/${userId}/cv-verification`, {
+        method: 'PATCH', body: JSON.stringify({ verified: !currentStatus })
+      });
+      if (res.success) {
+        success(`CV downloads ${currentStatus ? 'revoked' : 'verified'}`);
+        fetchData();
+      }
+    } catch (err) { showError('Failed to update CV verification'); }
+  };
+
   const deleteUser = async (userId) => {
     try {
       const res = await apiService.request(`/admin/users/${userId}`, { method: 'DELETE' });
@@ -244,6 +262,12 @@ const AdminPanel = () => {
                   <div className="flex items-center gap-2">
                     <span className="font-medium text-white text-sm truncate">{u.name}</span>
                     {u.isPremium && <span className="text-[10px] px-1.5 py-0.5 bg-amber-500/15 text-amber-400 rounded-md font-medium">PRO</span>}
+                    {u.cvVerified && (
+                      <span
+                        className="text-[10px] px-1.5 py-0.5 bg-emerald-500/15 text-emerald-400 rounded-md font-medium"
+                        title={u.cvVerifiedAt ? `CV downloads verified ${new Date(u.cvVerifiedAt).toLocaleDateString()}` : 'CV downloads verified'}
+                      >CV ✓</span>
+                    )}
                   </div>
                   <div className="flex items-center gap-2 text-xs text-slate-500 mt-0.5">
                     <span>{u.email}</span><span className="w-1 h-1 rounded-full bg-slate-600" /><span>@{u.username}</span>
@@ -268,6 +292,12 @@ const AdminPanel = () => {
                   <button onClick={() => toggleUserStatus(u._id, u.isActive)}
                     className={`p-2 rounded-lg transition-all ${u.isActive ? 'bg-amber-500/10 text-amber-400 hover:bg-amber-500/20' : 'bg-emerald-500/10 text-emerald-400 hover:bg-emerald-500/20'}`}
                     title={u.isActive ? 'Suspend' : 'Activate'}>{u.isActive ? <Ban size={14} /> : <CheckCircle size={14} />}</button>
+                  <button onClick={() => toggleCvVerification(u._id, u.cvVerified)}
+                    className={`p-2 rounded-lg transition-all ${u.cvVerified ? 'bg-emerald-500/15 text-emerald-400 hover:bg-emerald-500/25' : 'bg-slate-500/10 text-slate-400 hover:bg-cyan-500/20 hover:text-cyan-400'}`}
+                    title={u.cvVerified ? 'Revoke CV download verification' : 'Verify for CV downloads'}
+                    aria-label={u.cvVerified ? `Revoke CV verification for ${u.name}` : `Verify ${u.name} for CV downloads`}>
+                    <FileCheck size={14} />
+                  </button>
                   <button onClick={() => setShowDeleteConfirm(u._id)}
                     className="p-2 rounded-lg bg-red-500/10 text-red-400 hover:bg-red-500/20 transition-all" title="Delete"><Trash2 size={14} /></button>
                 </div>

@@ -117,8 +117,15 @@ check('the welcome wordmark is larger at every breakpoint', () => {
     assert.ok(phone, 'the narrow-phone clamp is missing');
     assert.ok(rem(phone[1]) > 1.2, `phone floor ${phone[1]}rem did not grow`);
     assert.ok(rem(phone[3]) > 1.6, `phone ceiling ${phone[3]}rem did not grow`);
-    // Phase 48: was clamp(1.55rem, 7.4vw, 2rem).
-    assert.deepEqual([rem(phone[1]), rem(phone[2]), rem(phone[3])], [1.75, 8.2, 2.3]);
+    // Phase 52: was clamp(1.75rem, 8.2vw, 2.3rem) — and because 8.2vw passed the
+    // 2.3rem ceiling from ~280px up, that rendered at a flat 23px on every
+    // phone. The vw term now does the work: 18px at 320px, ~21.8px at 420px.
+    assert.deepEqual([rem(phone[1]), rem(phone[2]), rem(phone[3])], [1.8, 5.2, 2.25]);
+    // Still well under the desktop ceiling (3.7rem = 37px).
+    assert.ok(rem(phone[3]) < 3.2, 'the phone ceiling must stay well under the desktop size');
+    // The regression that made it look oversized: the ceiling must be reachable
+    // only at the wide end of the range, not at every phone width.
+    assert.ok(5.2 * 3.6 < 2.25 * 10, 'the vw term must not hit the ceiling at 360px');
 });
 
 check('the welcome wordmark still reads smaller than the name', () => {

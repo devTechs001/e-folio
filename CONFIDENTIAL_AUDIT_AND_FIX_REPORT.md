@@ -4160,6 +4160,101 @@ been observed rendering or printed.
 74. Phase 50 follow-up: `window.print()` opens the browser's dialog where the
     visitor chooses "Save as PDF". If the owner wants a one-click file with no
     dialog, that needs a PDF library, which is a dependency decision.
+75. Phase 51 follow-up: exercise the download gate end to end against a real
+    database — verify an account as the owner, confirm a 200 export, revoke,
+    confirm a 403. Nothing in this sandbox can run that.
+76. Phase 51 follow-up: the `settingsChanged` refresh was written against the
+    existing broadcast, not against a CV-specific event. If the CV editor does
+    not emit it after a save, the preview will not update until reload — that is
+    the first thing to check in a browser.
+77. Phase 52 follow-up: confirm the landing page at 360px, 768px and 1440px in a
+    real viewport. The arithmetic is checked in px, but no rendered page has
+    been seen; the likely trouble spots are the hero headline's line count and
+    the portrait against the text column at exactly 1024px.
+
+## 3ax. Phases 51–52 — verified CV downloads, and type that fits the root
+
+Two owner requests are recorded here: *"the cv builder links with the build your
+cv button for getting cv in real time and downloading for verified user by the
+owner/admin"*, and then *"increase the fonts a lil"* with the detail *"landing
+page, also the about image (need some proper enhancements) size as well, welcome
+to my portfolio tag is too large on mobile"*.
+
+### Phase 51 — who may download a CV
+
+The scope was settled with the owner before any code: verification is **per
+account**, it gates **download only**, and **only the owner** grants it. Viewing
+stays public, because a view gate is defeated by a screenshot.
+
+- **Account-level flag.** `User` gained `cvVerified` (Boolean, default false),
+  `cvVerifiedAt` and `cvVerifiedBy` (who granted it). Deliberately on the user,
+  not on `CurriculumVitae`: the owner verifies a person, not each revision.
+- **Owner-only grant.** `PATCH /api/admin/users/:id/cv-verification` sits behind
+  the same router-wide `auth` + `isOwner` as every other admin route. `isOwner`
+  is literal owner-only in this project (Phase 41), so an **admin does not
+  pass** — that was confirmed as intended and no `isOwnerOrAdmin` guard was
+  introduced. An owner cannot verify their own account (400).
+- **The endpoint is the boundary.** A disabled button is cosmetic, so
+  `exportCV` itself now answers **403** with an explanation for an unverified
+  account. The client rule (`src/utils/cvAccess.js`) and the server rule are the
+  same sentence in both places, pinned by a test that reads both.
+- **One rule, four consumers.** `canDownloadCv` is shared by both download
+  buttons and the explanation banner. Both actions are gated; the document
+  itself always renders.
+- **Real-time without a new socket namespace.** The CV page listens for the
+  existing `settingsChanged` broadcast and refetches (debounced 400 ms), so an
+  edit saved in another tab appears without a reload. No CV-specific socket
+  namespace was invented.
+
+**Fixed in passing:** `CurriculumVitae` declared `userId` both with
+`unique: true` and via `schema.index({ userId: 1 })`, which made Mongoose warn
+about a duplicate index on every boot. The explicit index is gone; the unique
+index is the stronger guarantee and one CV per user is the invariant the
+controller already assumes.
+
+### Phase 52 — the fonts, and two roots that had to be respected
+
+The request was small ("a lil") but the codebase has two traps that make a naive
+change destructive. Both are now pinned by tests:
+
+1. **`html { font-size: 62.5% }`** (`index.css:28`), so **1rem = 10px**, not
+   16px. A value copied from a 16px-root project (`1.16rem`) would have
+   *shrunk* the landing page to 11.6px. Caught before commit.
+2. **`:root` already raises the base with the viewport** — 1.6rem (16px),
+   1.8rem from 640px, 2.0rem from 1024px. `LandingPage.css` is imported later
+   and wins on equal specificity, so a single flat override would have silently
+   **shrunk** desktop from 20px to that value. The override repeats the whole
+   ladder instead.
+
+The result is a scoped bump on `.landing-page` only — 16→17.6px, 18→19.8px,
+20→21.6px — with narrow phones (≤400px) held near the original at 16.8px so
+paragraphs do not reflow into a wall. Nothing outside the landing page moved:
+the dashboards, the editor and the CV keep their size.
+
+**The mobile welcome tag was genuinely broken, not merely large.** The old clamp
+was `1.75rem / 8.2vw / 2.3rem`; because 8.2vw passes the ceiling from ~280px up,
+the phrase rendered at a **flat 23px on every phone width** — it never scaled.
+It now reads 18px at 320px and 21.8px at 420px. Desktop (37px) is untouched.
+
+**The About portrait** was 288/320/384px at three breakpoints. It is now one
+fluid stage — ~450–460px in the wide column, 340px on a tablet, ~277px on a
+375px phone — with a corrected grade (the old `brightness(1.1)` washed an
+already-lit photo out) and hover zoom reduced from 1.1 to 1.06 so the portrait
+never visibly softens. Alt text, lazy loading and the dot controls are unchanged.
+
+### Verification, and what is not verified
+
+`npm test` → **647 checks, exit 0**. `npm run check` → exit 0, **security audit
+HIGH 0 / MEDIUM 0 / LOW 0**, 681 warnings (pre-existing), build 18.48s. `/`,
+`/about` and `/cv` all return **200**, and the new values are confirmed present
+in the CSS the dev server actually serves.
+
+**Not verified:** no browser and no database exist in this environment, so the
+download gate has never been observed refusing or allowing a real request, the
+owner toggle has never been clicked, the `settingsChanged` refresh has never
+fired in a page, and none of the new sizes have been seen rendered. They are
+asserted from source and from computed values only. No push, PR or merge was
+requested or made for these phases.
 
 ---
 

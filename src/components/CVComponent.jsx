@@ -2,9 +2,11 @@ import React, { useEffect, useRef, useState } from 'react';
 import html2canvas from 'html2canvas';
 import {
   User, Mail, Phone, MapPin, Github, Linkedin, Globe,
-  Download, File
+  Download, File, Lock, RefreshCw
 } from 'lucide-react';
 import api from '../services/api.service';
+import { useAuth } from '../contexts/AuthContext';
+import { canDownloadCv, cvDownloadBlockedReason } from '../utils/cvAccess';
 import '../styles/CVComponent.css';
 
 const DEFAULT_CV = {
@@ -88,6 +90,13 @@ const asArray = (value) => Array.isArray(value) ? value : [];
 
 const CVComponent = () => {
   const cvRef = useRef(null);
+  const { user } = useAuth();
+  // Phase 51 — account-level verification gates downloads only.
+  const mayDownload = canDownloadCv(user);
+  const blockedReason = cvDownloadBlockedReason(user);
+  const [refreshing, setRefreshing] = useState(false);
+  const [refreshNonce, setRefreshNonce] = useState(0);
+  const refreshTimer = useRef(null);
   const [isGenerating, setIsGenerating] = useState(false);
   const [actionError, setActionError] = useState('');
   const [loading, setLoading] = useState(true);
@@ -184,6 +193,31 @@ const CVComponent = () => {
 
     startFetch();
     return () => { cancelled = true; };
+  }, [refreshNonce]);
+
+  /**
+   * Phase 51 — keep the preview current.
+   *
+   * The CV is edited in the dashboard, often in another tab. Rather than a
+   * socket namespace that does not exist for CVs, this listens for the same
+   * `settingsChanged` broadcast the rest of the app already uses and refetches
+   * quietly, so the document on screen is the saved one without a reload.
+   */
+  useEffect(() => {
+    const onChanged = () => {
+      setRefreshing(true);
+      // A short settle keeps a burst of saves from firing several fetches.
+      window.clearTimeout(refreshTimer.current);
+      refreshTimer.current = window.setTimeout(() => {
+        setRefreshNonce(n => n + 1);
+        setRefreshing(false);
+      }, 400);
+    };
+    window.addEventListener('settingsChanged', onChanged);
+    return () => {
+      window.removeEventListener('settingsChanged', onChanged);
+      window.clearTimeout(refreshTimer.current);
+    };
   }, []);
 
   const { personalInfo, experience, education, skills, projects, achievements } = cv;
@@ -254,16 +288,36 @@ const CVComponent = () => {
         {actionError && (
           <div className="cv-hint cv-hint--error" role="alert">{actionError}</div>
         )}
-        <button onClick={downloadAsImage} disabled={isGenerating} className="download-btn">
+        <button
+          onClick={downloadAsImage}
+          disabled={isGenerating || !mayDownload}
+          className="download-btn"
+          title={mayDownload ? 'Download this CV as a PNG image' : blockedReason}
+        >
           {isGenerating ? (
             <><div className="spinner" /> Generating...</>
           ) : (
             <><Download size={20} /> Download as Image</>
           )}
         </button>
-        <button onClick={downloadAsPdf} className="download-btn pdf-btn">
+        <button
+          onClick={downloadAsPdf}
+          disabled={!mayDownload}
+          className="download-btn pdf-btn"
+          title={mayDownload ? 'Print or save this CV as a PDF' : blockedReason}
+        >
           <File size={20} /> Print / Save as PDF
         </button>
+        {!mayDownload && (
+          <p className="cv-locked" role="status">
+            <Lock size={14} /> {blockedReason}
+          </p>
+        )}
+        {refreshing && (
+          <p className="cv-live" role="status">
+            <RefreshCw size={14} /> Updating from your saved CV…
+          </p>
+        )}
       </div>
 
       <div ref={cvRef} className="cv-content">
